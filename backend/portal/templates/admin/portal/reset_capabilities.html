@@ -1,0 +1,6 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>برای «{{ original }}» مرجع تأییدشده و تنظیمات دستی قابلیت و استدلال پاک می‌شوند. پس از تأیید، پروفایل مؤثر از شواهد موجود محاسبه می‌شود. تعرفه، اتصال، سقف عملیاتی خروجی و تاریخچه حفظ می‌شوند.</p>
+<form method="post">{% csrf_token %}<button name="confirm" value="yes">تأیید بازگشت به شناسایی خودکار</button></form>
+<p><a href="{% url 'admin:portal_languagemodel_change' original.pk %}">بازگشت به مدل</a></p>
+{% endblock %}

@@ -168,6 +168,7 @@ class TransportTests(SimpleTestCase):
 
 class DiscoveryTests(TestCase):
     def setUp(self):
+        self.enterContext(patch("portal.registry.inventories", return_value=({}, {})))
         self.conn = ModelConnection.objects.create(
             name="C", base_url="https://gateway.example/v1", api_key_env=""
         )
@@ -621,6 +622,9 @@ class DiscoveryTests(TestCase):
 
 
 class ConcurrentDiscoveryTests(TransactionTestCase):
+    def setUp(self):
+        self.enterContext(patch("portal.registry.inventories", return_value=({}, {})))
+
     def test_second_sync_and_connection_change_during_http(self):
         conn = ModelConnection.objects.create(
             name="busy", base_url="https://old.example/v1", api_key_env=""
@@ -711,6 +715,7 @@ class DiscoveryMigrationTests(TransactionTestCase):
         self.assertFalse(model.auto_thinking)
         self.assertEqual(runtime_model(model).thinking_levels, ["off", "max"])
         self.assertEqual(model.connection.api_key_env, "LLM_OLD_API_KEY")
+        self.assertEqual(model.connection.auth_method, "bearer")
         with patch.dict(os.environ, {"LLM_OLD_API_KEY": "old-test-value"}):
             self.assertEqual(
                 _target(runtime_model(model), [], "off")[2]["thinking"],

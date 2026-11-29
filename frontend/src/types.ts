@@ -54,6 +54,9 @@ export type Model = {
   name: string;
   provider: string;
   context_window: number;
+  reasoning_sources?: Partial<
+    Record<"reasoning" | "efforts" | "reasoning_mandatory", string>
+  >;
   reasoning_supported?: boolean | null;
   thinking_levels: string[];
   thinking_default: string;

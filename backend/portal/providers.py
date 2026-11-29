@@ -9,6 +9,8 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from . import connection_auth
+
 import httpx
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -116,7 +118,12 @@ def _target(model, messages, level=None):
             raise ProviderError(
                 "کلید این اتصال در محیط سرور تنظیم نشده است.", code="configuration"
             )
-        headers["Authorization"] = f"Bearer {key}"
+        try:
+            headers.update(connection_auth.headers(connection, key))
+        except ValidationError:
+            raise ProviderError(
+                "اعتبارنامهٔ اتصال معتبر نیست.", code="configuration"
+            ) from None
     if not hasattr(model, "reasoning_profile"):
         model = runtime_model(model)
     try:

@@ -47,7 +47,25 @@ export function ReasoningControls({
       <legend>
         <bdi>{model.name}</bdi>
       </legend>
-      {profile.mandatory && <small>استدلال برای این مدل اجباری است.</small>}
+      {profile.mandatory && (
+        <small>
+          {model.reasoning_sources?.reasoning_mandatory === "registry"
+            ? "کاتالوگ مدل استدلال را اجباری اعلام کرده است."
+            : "استدلال برای این مدل اجباری است."}
+        </small>
+      )}
+      {profile.controls.some((c) => c.type === "effort") &&
+        model.reasoning_sources?.efforts === "registry" && (
+          <small>
+            این سطح‌ها از کاتالوگ مدل آمده‌اند و به تأیید درگاه نیاز دارند.
+          </small>
+        )}
+      {model.reasoning_sources?.efforts === "probe" && (
+        <small>
+          درگاه این سطح‌ها را در آزمایش پذیرفته است. اثر آن‌ها بر پاسخ
+          اندازه‌گیری نشده است.
+        </small>
+      )}
       {profile.controls.map((c) => {
         const name =
           (c.type === "toggle"

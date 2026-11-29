@@ -220,7 +220,10 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
         count = input_counter(model.tokenizer_name)
         messages = []
         bound = model.framing_tokens
-        available = model.context_window - model.max_output_tokens
+        minimum_output = max(
+            1, model.adaptive_min_output or 1, settings.get("budget", 0) + 1
+        )
+        available = model.context_window - minimum_output
         prior = Message.objects.filter(
             conversation=chat,
             role="assistant",
@@ -255,10 +258,12 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
                 )
         messages.append({"role": "user", "content": content})
         bound += count(content) + model.framing_tokens
-        hold = bound + model.max_output_tokens
-        if hold > model.context_window or model.max_output_tokens < 1:
+        model.max_output_tokens = min(
+            model.max_output_tokens, model.context_window - bound
+        )
+        if model.max_output_tokens < minimum_output:
             raise ValidationError(
-                "ظرفیت گفتگو برای مدل انتخابی کافی نیست؛ گفتگوی تازه بسازید."
+                "فضای کافی برای ورودی و حداقل خروجی مدل باقی نمانده است. پیام را کوتاه کنید یا گفتگوی تازه بسازید."
             )
         plans.append((model, messages, bound, level, origin, settings))
     return plans

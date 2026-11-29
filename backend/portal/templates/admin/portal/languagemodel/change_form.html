@@ -1,0 +1,9 @@
+{% extends "admin/change_form.html" %}
+{% block object-tools-items %}
+{{ block.super }}
+{% if original.connection_id and has_change_permission %}
+<li><a href="{% url 'admin:portal_reset_capabilities' original.pk %}">بازگشت به شناسایی خودکار</a></li>
+<li><a href="{% url 'admin:portal_model_probe' original.pk %}">بررسی استدلال و آزمایش سطح‌ها</a></li>
+<li><form method="post" action="{% url 'admin:portal_connection_sync' original.connection_id %}">{% csrf_token %}<button type="submit">بازخوانی قابلیت‌های اتصال</button></form></li>
+{% endif %}
+{% endblock %}

@@ -43,6 +43,10 @@ WIRE = {
     "none": Contract((), lambda _: {}),
     "always": Contract((), lambda _: {}),
     "native_effort": Contract(("effort",), effort),
+    "thinking_effort": Contract(
+        ("effort",),
+        lambda v: {"thinking": {"effort": v["effort"]}} if "effort" in v else {},
+    ),
     "effort": Contract(("effort",), effort),
     "toggle": Contract(("toggle",), thinking),
     "toggle_effort": Contract(("toggle", "effort"), thinking),

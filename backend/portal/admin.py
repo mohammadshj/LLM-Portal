@@ -8,10 +8,17 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
-from .capabilities import FLAGS, LIMITS, resolve, runtime_model, reasoning_evidence
+from .capabilities import (
+    runtime_model,
+    reasoning_evidence,
+    capability_details,
+    current_catalog,
+)
 from .reasoning_admin import TITLES
+from .probe_admin import probe_view, reset_view
 from . import billing
 from .billing_admin import PriceForm, money_field, manage_credit, ledger_link
 from django.db.models import Sum, Count, Max, Q, F
@@ -250,13 +257,51 @@ class CatalogAdmin(admin.ModelAdmin):
             ):
                 obj.legacy_alias = False
                 fields.append("legacy_alias")
+            if isinstance(obj, LanguageModel) and (
+                set(fields).intersection(
+                    {
+                        "capability_overrides",
+                        "reasoning_overrides",
+                        "auto_thinking",
+                        "canonical_model",
+                        "canonical_provider",
+                        "provider_output_limit",
+                    }
+                )
+                or any(f.startswith("thinking_") for f in fields)
+            ):
+                obj.capability_reviewed_at = timezone.now()
+                fields.append("capability_reviewed_at")
             obj.save(update_fields=fields)
         else:
+            if isinstance(obj, LanguageModel):
+                obj.capability_reviewed_at = timezone.now()
             super().save_model(request, obj, form, change)
 
 
 @admin.register(LanguageModel)
 class LanguageModelAdmin(CatalogAdmin):
+    def get_urls(self):
+        return [
+            path(
+                "<int:pk>/reset-capabilities/",
+                self.admin_site.admin_view(self.reset_capabilities),
+                name="portal_reset_capabilities",
+            ),
+            path(
+                "<int:pk>/verify-reasoning/",
+                self.admin_site.admin_view(self.probe),
+                name="portal_model_probe",
+            ),
+            *super().get_urls(),
+        ]
+
+    def reset_capabilities(self, request, pk):
+        return reset_view(self, request, pk)
+
+    def probe(self, request, pk):
+        return probe_view(self, request, pk)
+
     form = PriceForm
     list_display = [
         "name",
@@ -270,7 +315,13 @@ class LanguageModelAdmin(CatalogAdmin):
     list_filter = ["provider", "connection", "enabled", "auto_thinking"]
     search_fields = ["name", "model_id"]
     autocomplete_fields = ["connection"]
-    readonly_fields = ["effective_capabilities", "discovery_data", "profile_summary"]
+    readonly_fields = [
+        "effective_capabilities",
+        "discovery_data",
+        "profile_summary",
+        "identity_summary",
+        "probe_data",
+    ]
 
     def get_queryset(self, request):
         return (
@@ -314,7 +365,19 @@ class LanguageModelAdmin(CatalogAdmin):
 
     fieldsets = [
         ("تعرفه فروش", {"fields": ["input_toman", "output_toman"]}),
-        (None, {"fields": ["name", "provider", "connection", "model_id", "enabled"]}),
+        (
+            None,
+            {
+                "fields": [
+                    "name",
+                    "provider",
+                    "connection",
+                    "model_id",
+                    "identity_summary",
+                    "enabled",
+                ]
+            },
+        ),
         (
             "تنظیم استدلال (Reasoning Configuration)",
             {
@@ -373,6 +436,9 @@ class LanguageModelAdmin(CatalogAdmin):
             {
                 "classes": ["collapse"],
                 "fields": [
+                    "canonical_provider",
+                    "canonical_model",
+                    "probe_data",
                     "effective_capabilities",
                     "capability_overrides",
                     "discovery_data",
@@ -380,6 +446,24 @@ class LanguageModelAdmin(CatalogAdmin):
             },
         ),
     ]
+
+    @admin.display(description="مرجع مدل و اطمینان تطبیق")
+    def identity_summary(self, obj):
+        identity = current_catalog(obj).get("identity", {})
+        status = identity.get("status", "unknown")
+        if status == "ambiguous":
+            return "چند تطبیق ممکن: " + "، ".join(
+                "/".join(pair) for pair in identity["candidates"]
+            )
+        labels = {
+            "manual": "تأیید مدیر",
+            "exact": "شناسهٔ دقیق",
+            "qualified_leaf": "شناسهٔ انتهای مسیر",
+            "normalized": "تطبیق نرمال‌شده",
+        }
+        if status not in labels:
+            return "نامعلوم"
+        return f"{identity['provider']}/{identity['model']} · {labels[status]}"
 
     @admin.display(description="پروفایل مؤثر، منبع و تعارض‌ها")
     def profile_summary(self, obj):
@@ -414,37 +498,25 @@ class LanguageModelAdmin(CatalogAdmin):
     def effective_capabilities(self, obj):
         if not obj:
             return "—"
-        facts, sources = resolve(obj)
         rows = format_html_join(
             "",
-            "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
-            (
-                (
-                    key,
-                    facts[key] if facts.get(key) is not None else "نامعلوم",
-                    sources.get(key, "—"),
-                )
-                for key in (
-                    *FLAGS,
-                    *LIMITS,
-                    "efforts",
-                    "default_effort",
-                    "wire",
-                    "reasoning_mandatory",
-                    "default_enabled",
-                    "router_budget_supported",
-                    "reasoning_toggle",
-                    "budget_tokens",
-                )
-            ),
+            "<tr><th>{}</th><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            capability_details(obj),
         )
-        return format_html("<table>{}</table>", rows)
+        return format_html(
+            "<table><tr><th>قابلیت</th><th>مقدار</th><th>منبع</th><th>وضعیت شواهد</th><th>آخرین بررسی درگاه</th></tr>{}</table>",
+            rows,
+        )
 
 
 class ConnectionForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["discovery_type"].required = False
+        self.fields["auth_method"].required = False
+
+    def clean_auth_method(self):
+        return self.cleaned_data["auth_method"] or self.instance.auth_method or "auto"
 
     def clean_discovery_type(self):
         return self.cleaned_data["discovery_type"] or "compatible"
@@ -464,6 +536,7 @@ class ModelConnectionAdmin(CatalogAdmin):
     list_filter = ["enabled", "discovery_type"]
     search_fields = ["name"]
     readonly_fields = [
+        "auth_detection",
         "sync_started_at",
         "last_synced_at",
         "sync_status",

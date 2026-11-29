@@ -124,7 +124,11 @@ function ModelSelector({
                     {!available(m) ? (
                       <small>غیرقابل دسترس</small>
                     ) : m.reasoning_supported === true ? (
-                      <small>استدلال</small>
+                      <small>
+                        {m.reasoning_sources?.reasoning === "registry"
+                          ? "استدلال طبق کاتالوگ"
+                          : "استدلال"}
+                      </small>
                     ) : null}
                     <details className="model-info">
                       <summary

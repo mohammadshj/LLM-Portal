@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h2>{{ original }}</h2>
+<p>این آزمایش با اعتبار اتصال سرویس و یک سؤال ثابت انجام می‌شود. هر تأیید حداکثر یک تماس برقرار می‌کند. برای پایان زودتر، صفحه را ببندید.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if plan %}
+<p>حداکثر {{ plan.steps|length }} تماس، هر تماس تا {{ plan.cap }} توکن خروجی. برآورد کل با تعرفهٔ ثبت‌شده (ریال): {{ plan.cost_rial|default_if_none:"نامعلوم" }}.</p>
+{% if result %}<table><tr><th>قرارداد</th><th>مقدار</th><th>نتیجه</th><th>HTTP</th><th>قالب استدلال</th><th>مقادیر اعلام‌شده</th></tr>{% for r in result %}<tr><td>{{ r.wire|default:"پایه" }}</td><td>{{ r.value }}</td><td>{{ r.code }}</td><td>{{ r.status }}</td><td>{{ r.formats|join:", " }}</td><td>{{ r.allowed|join:", " }}</td></tr>{% endfor %}</table>{% endif %}
+{% if not finished %}<form method="post">{% csrf_token %}<input type="hidden" name="ticket" value="{{ ticket }}"><input type="hidden" name="step" value="{{ step }}"><button name="consent" value="yes">تأیید هزینه و اجرای گام بعد</button></form>{% endif %}
+{% else %}<form method="post">{% csrf_token %}{{ form.as_p }}<button>پیش‌نمایش تعداد تماس و هزینه</button></form>{% endif %}
+<p><a href="{% url 'admin:portal_languagemodel_change' original.pk %}">بازگشت به مدل</a></p>
+{% endblock %}

@@ -32,7 +32,14 @@ class ProfileTests(TestCase):
     def sync(self, rows, registry=None):
         with (
             patch("portal.discovery.read_json", return_value={"data": rows}),
-            patch("portal.registry.lookup", return_value=(registry or {}, "cached")),
+            patch("portal.registry.lookup", return_value=({}, "off")),
+            patch(
+                "portal.registry.inventories",
+                return_value=(
+                    {"models.dev": {"fixture": registry or {}}},
+                    {"models.dev": "cached"},
+                ),
+            ),
         ):
             return sync_models(self.conn.pk)
 

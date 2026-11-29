@@ -1,9 +1,10 @@
-"""Bounded GET for administrator-configured discovery origins."""
+"""Pinned, bounded transport for catalog GETs and consented probe POSTs."""
 
 import asyncio
 import ipaddress
 import json
 import os
+import re
 import socket
 import ssl
 
@@ -12,9 +13,12 @@ from asgiref.sync import async_to_sync
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
+from .connection_auth import auth_hint
 from .validators import validate_connection_url, validate_key_env
 
 ERRORS = {
+    "credit": "اعتبار سرویس برای آزمایش کافی نیست.",
+    "parameter": "پارامتر درخواست پذیرفته نشد.",
     "auth": "مجوز یا کلید اتصال پذیرفته نشد.",
     "credential": "ارجاع کلید اتصال یا مقدار آن در محیط سرور معتبر نیست.",
     "endpoint": "سرویس مسیر دریافت فهرست مدل‌ها را پشتیبانی نمی‌کند.",
@@ -34,7 +38,8 @@ ERRORS = {
 
 
 class DiscoveryError(Exception):
-    def __init__(self, code, status=None):
+    def __init__(self, code, status=None, *, hint=None, allowed=(), parameter=None):
+        self.hint, self.allowed, self.parameter = hint, allowed, parameter
         self.code, self.status = code, status
         super().__init__(ERRORS[code])
 
@@ -74,7 +79,7 @@ def allowed_ip(address, local):
     return ip.is_global and not ip.is_reserved
 
 
-async def _read(address, authorization, byte_limit, params):
+async def _read(address, authorization, byte_limit, params, payload=None):
     try:
         validate_connection_url(address)
         url = httpx.URL(address)
@@ -99,7 +104,9 @@ async def _read(address, authorization, byte_limit, params):
             "Accept": "application/json",
             "Accept-Encoding": "identity",
         }
-        if authorization:
+        if isinstance(authorization, dict):
+            headers.update(authorization)
+        elif authorization:
             headers["Authorization"] = "Bearer " + authorization
         # Connect to the exact vetted address, retaining the original TLS name and Host.
         async with httpx.AsyncClient(
@@ -109,8 +116,9 @@ async def _read(address, authorization, byte_limit, params):
             follow_redirects=False,
         ) as client:
             async with client.stream(
-                "GET",
+                "POST" if payload is not None else "GET",
                 url.copy_with(host=ips[0]),
+                json=payload,
                 params=params,
                 headers=headers,
                 extensions={"sni_hostname": url.raw_host.decode()},
@@ -124,6 +132,22 @@ async def _read(address, authorization, byte_limit, params):
                         405: "endpoint",
                         429: "rate_limit",
                     }.get(status, "redirect" if 300 <= status < 400 else "http")
+                    if status in (400, 401, 402, 403, 422, 429):
+                        body = bytearray()
+                        if (
+                            response.headers.get("content-encoding", "identity").lower()
+                            == "identity"
+                        ):
+                            async for chunk in response.aiter_raw():
+                                if len(body) + len(chunk) > 8192:
+                                    body.clear()
+                                    break
+                                body.extend(chunk)
+                        try:
+                            error = json.loads(body)
+                        except (ValueError, RecursionError):
+                            error = {}
+                        raise safe_error(status, error, code, authorization)
                     raise DiscoveryError(code, status)
                 if (
                     response.headers.get("content-encoding", "identity").lower()
@@ -146,10 +170,64 @@ async def _read(address, authorization, byte_limit, params):
         raise DiscoveryError("network") from None
 
 
-async def _bounded(url, key, limit, params=None):
+def safe_error(status, body, code, authorization):
+    err = body.get("error") if isinstance(body, dict) else None
+    err = err if isinstance(err, dict) else {}
+    error_type = err.get("code") or err.get("type")
+    if status == 402 or error_type in (
+        "insufficient_quota",
+        "insufficient_credit",
+        "insufficient_balance",
+    ):
+        return DiscoveryError("credit", status)
+    if status in (401, 403):
+        return DiscoveryError("auth", status, hint=auth_hint(body))
+    msg = str(err.get("message", ""))[:1000]
+    param = err.get("param")
+    paths = ("reasoning_effort", "reasoning.effort", "thinking.effort")
+    if param is None:
+        mentioned = [
+            p
+            for p in paths
+            if re.search(r"(?<![\w.])" + re.escape(p) + r"(?![\w.])", msg)
+        ]
+        if len(mentioned) == 1:
+            param = mentioned[0]
+    if status in (400, 422) and param in paths:
+        options = err.get("allowed_values", err.get("enum"))
+        if options is None:
+            match = re.search(
+                r"""(?:allowed values|must be one of|supported values)(?: are)?\s*:?\s*(\[[^\]]{1,512}\]|(?:['"][\w.-]+['"](?:,?\s*(?:or )?)?)+)""",
+                msg,
+                re.I,
+            )
+            if match:
+                options = re.findall(r"""['"]([A-Za-z0-9_.-]{1,32})['"]""", match[1])
+        secrets = (
+            list(authorization.values())
+            if isinstance(authorization, dict)
+            else [authorization]
+        )
+        secrets = [k.removeprefix("Bearer ") for k in secrets if k]
+        allowed = (
+            tuple(
+                v
+                for v in options
+                if isinstance(v, str)
+                and re.fullmatch(r"[A-Za-z0-9_.-]{1,32}", v)
+                and not any(k in v for k in secrets)
+            )
+            if isinstance(options, list) and len(options) <= 32
+            else ()
+        )
+        return DiscoveryError("parameter", status, allowed=allowed, parameter=param)
+    return DiscoveryError(code, status)
+
+
+async def _bounded(url, key, limit, params=None, payload=None):
     try:
         async with asyncio.timeout(25):
-            return await _read(url, key, limit, params)
+            return await _read(url, key, limit, params, payload)
     except TimeoutError:
         raise DiscoveryError("timeout") from None
 

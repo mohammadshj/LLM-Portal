@@ -713,7 +713,7 @@ from django.test import override_settings
 from portal.discovery import sync_models
 from portal.models import ModelConnection
 conn = ModelConnection.objects.get(name=params["user"])
-with override_settings(DISCOVERY_LOCAL_ORIGINS={conn.base_url.removesuffix("/v1")}):
+with override_settings(DISCOVERY_LOCAL_ORIGINS={conn.base_url.removesuffix("/v1")}, DISCOVERY_REGISTRY_OFFLINE=True):
     assert sync_models(conn.pk)["added"] == 5
 assert conn.models.filter(auto_thinking=True, enabled=True).count() == 0
 conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_million_rial=0,output_price_per_million_rial=0)

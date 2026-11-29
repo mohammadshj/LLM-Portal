@@ -5,6 +5,7 @@ from hashlib import sha256
 
 from django.core.exceptions import ValidationError
 
+from . import connection_auth
 from .catalog_metadata import FLAGS, LIMITS, levels, positive, valid_effort
 from .reasoning_contracts import WIRE, scalar_values
 from .reasoning_profiles import build_profile
@@ -30,6 +31,11 @@ def connection_signature(conn):
                 conn.api_key_env,
                 conn.discovery_type,
                 conn.registry_provider,
+                *(
+                    (conn.auth_method, conn.custom_auth_header)
+                    if conn.auth_method != "bearer"
+                    else ()
+                ),
             )
         ).encode()
     ).hexdigest()
@@ -43,7 +49,30 @@ def current_catalog(model):
         or data.get("connection") != connection_signature(model.connection)
     ):
         return {}
+    identity = data.get("identity", {})
+    match = (identity.get("provider"), identity.get("model"))
+    manual = (model.canonical_provider, model.canonical_model)
+    if (model.canonical_model and manual != match) or (
+        identity.get("status") == "manual" and not model.canonical_model
+    ):
+        return {**data, "registry": {}, "registry_sources": {}}
     return data
+
+
+def probe_evidence(model):
+    from django.utils import timezone
+
+    data = model.probe_data
+    if (
+        not data
+        or not model.connection_id
+        or data.get("model") != model.model_id
+        or data.get("auth") != connection_auth.method(model.connection)
+        or data.get("scope") != connection_signature(model.connection)
+        or data.get("facts_expires", 0) <= timezone.now().timestamp()
+    ):
+        return {}
+    return data.get("facts", {})
 
 
 def legacy_facts(model):
@@ -90,8 +119,13 @@ def legacy_facts(model):
 def resolve(model):
     data = current_catalog(model)
     facts, sources = {}, {}
+    probe = probe_evidence(model)
+    gateway_wire = data.get("provider", {}).get("wire", probe.get("wire"))
+    if gateway_wire != probe.get("wire"):
+        probe = {k: v for k, v in probe.items() if k not in ("wire", "efforts")}
     for source, layer in (
         ("registry", data.get("registry", {})),
+        ("probe", probe),
         ("provider", data.get("provider", {})),
         (
             "manual",
@@ -104,7 +138,7 @@ def resolve(model):
         for key, value in layer.items():
             if (
                 not model.auto_thinking
-                and source in ("provider", "registry")
+                and source in ("provider", "registry", "probe")
                 and key not in FLAGS + LIMITS
             ):
                 continue
@@ -140,6 +174,7 @@ VERIFICATION = {
     "provider": "endpoint_declared",
     "registry": "registry_only",
     "adapter": "configured_adapter",
+    "probe": "accepted",
 }
 
 
@@ -154,13 +189,77 @@ def reasoning_evidence(model, keys):
             "overridden": sources.get(key) == "manual",
             "conflicts": {
                 name: layer[key]
-                for name in ("provider", "registry")
-                if key in (layer := catalog.get(name, {}))
+                for name in ("provider", "registry", "probe")
+                if key
+                in (
+                    layer := (
+                        probe_evidence(model)
+                        if name == "probe"
+                        else catalog.get(name, {})
+                    )
+                )
                 and layer[key] != facts.get(key)
             },
         }
         for key in keys
     }
+
+
+def capability_details(model):
+    facts, sources = resolve(model)
+    data = current_catalog(model)
+    verified_at = model.probe_data.get("verified_at")
+    last_sync = model.catalog_seen_at
+    rows = []
+    for key in sorted(
+        set(facts)
+        | set(FLAGS + LIMITS)
+        | {
+            "wire",
+            "efforts",
+            "default_effort",
+            "reasoning_formats",
+            "supported_parameters",
+        }
+    ):
+        value, source = facts.get(key), sources.get(key, "unknown")
+        status = {
+            "manual": "manual",
+            "registry": "inferred",
+            "adapter": "inferred",
+            "probe": "accepted",
+            "provider": "verified",
+        }.get(source, "unknown")
+        if value is None:
+            status = "unknown"
+        elif source == "provider" and value is False:
+            status = "unsupported"
+        elif source == "probe" and key == "reasoning_formats":
+            status = "verified"
+        origin = (
+            data.get("registry_sources", {}).get(key, "registry")
+            if source == "registry"
+            else source
+        )
+        last = (
+            verified_at
+            if source == "probe"
+            else last_sync
+            if source == "provider"
+            else model.capability_reviewed_at
+            if source == "manual"
+            else data.get("registry_checked_at", {}).get(origin)
+        )
+        rows.append(
+            (
+                key,
+                value if value is not None else "نامعلوم",
+                origin,
+                status,
+                last or "—",
+            )
+        )
+    return rows
 
 
 def runtime_model(model):
@@ -175,6 +274,9 @@ def runtime_model(model):
         result.max_output_tokens = min(
             model.max_output_tokens, facts["max_output_tokens"]
         )
+    for limit in (model.provider_output_limit, facts.get("provider_output_limit")):
+        if limit:
+            result.max_output_tokens = min(result.max_output_tokens, limit)
     profile = build_profile(result, facts, sources)
     result.reasoning_profile = profile
     # Read-only scalar compatibility projection for existing clients.
@@ -205,6 +307,10 @@ def runtime_model(model):
                 if control.get("default") in result.thinking_levels:
                     result.thinking_default = control["default"]
     result.reasoning_supported = profile.supported
+    result.reasoning_sources = {
+        key: sources.get(key, "unknown")
+        for key in ("reasoning", "efforts", "reasoning_mandatory")
+    }
     result.can_stream = facts.get("streaming") is not False
     result.can_chat = (
         facts.get("text_generation") is not False

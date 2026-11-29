@@ -43,3 +43,9 @@ test("budget presets and ranges reject out-of-bounds or unlisted values", () => 
   );
   assert.equal(ready({ ...profile(), available: false }), false);
 });
+
+test("a stale effort on a changed model falls back to its declared required default", () => {
+  const p = profile({ ...effort, required: true });
+  assert.deepEqual(selectionFor(p, { effort: "removed" }), { effort: "none" });
+  assert.deepEqual(selectionFor(profile(), { effort: "removed" }), {});
+});

@@ -86,13 +86,6 @@ def validate_capabilities(model):
         raise ValidationError(
             {"reasoning_policy": "سیاست استدلال با قابلیت مدل سازگار نیست."}
         )
-    if (
-        model.provider_output_limit is not None
-        and model.max_output_tokens > model.provider_output_limit
-    ):
-        raise ValidationError(
-            {"max_output_tokens": "بودجه از سقف مستند سرویس بیشتر است."}
-        )
 
 
 def parameters(contract, level, budgets=None):

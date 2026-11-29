@@ -6,12 +6,20 @@ export function selectionFor(
 ): ReasoningSettings {
   const values: ReasoningSettings = {};
   for (const control of profile.controls) {
-    const value =
+    let value =
       saved === undefined
         ? control.default_source === "manual" || control.required
           ? control.default
           : undefined
         : saved[control.type];
+    if (
+      control.type === "effort" &&
+      control.required &&
+      value != null &&
+      !control.options?.some((option) => option.value === value)
+    ) {
+      value = control.default;
+    }
     if (value == null) continue;
     if (
       control.options?.length &&

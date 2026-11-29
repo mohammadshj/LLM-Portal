@@ -20,6 +20,7 @@ class ModelSerializer(serializers.ModelSerializer):
             and self.context["request"].query_params.get("catalog") == "1"
         ):
             conn = instance.connection
+            data["reasoning_sources"] = model.reasoning_sources
             data["provider_group"] = (
                 conn.get_discovery_type_display()
                 if conn

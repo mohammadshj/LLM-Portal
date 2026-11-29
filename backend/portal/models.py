@@ -8,6 +8,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from . import connection_auth
 from .capabilities import validate_overrides, validate_reasoning_overrides
 from .thinking import CONTRACTS, POLICIES, validate_capabilities
 from .validators import validate_connection_url, validate_key_env
@@ -68,6 +69,17 @@ class ModelConnection(models.Model):
     )
     enabled = models.BooleanField(default=True, verbose_name="فعال")
 
+    auth_method = models.CharField(
+        max_length=20,
+        choices=connection_auth.METHODS,
+        default="auto",
+        verbose_name="روش احراز هویت",
+    )
+    custom_auth_header = models.CharField(
+        max_length=64, blank=True, verbose_name="نام هدر سفارشی"
+    )
+    auth_detection = models.JSONField(default=dict, editable=False)
+
     discovery_type = models.CharField(
         max_length=16,
         default="compatible",
@@ -82,7 +94,7 @@ class ModelConnection(models.Model):
     registry_provider = models.SlugField(
         blank=True,
         max_length=100,
-        help_text="شناسهٔ دقیق Provider در Models.dev. خالی یعنی بدون Registry برای اتصال سفارشی.",
+        help_text="Provider ترجیحی برای تطبیق دقیق؛ برای درگاه چندارائه‌دهنده می‌توانید خالی بگذارید.",
     )
     sync_started_at = models.DateTimeField(null=True, editable=False)
     last_synced_at = models.DateTimeField(null=True, editable=False)
@@ -98,6 +110,8 @@ class ModelConnection(models.Model):
 
     def clean(self):
         super().clean()
+        if self.auth_method == "custom":
+            connection_auth.validate_custom(self.custom_auth_header)
         validate_connection_url(self.base_url)
         if self.api_key_env:
             validate_key_env(self.api_key_env)
@@ -167,6 +181,15 @@ class LanguageModel(models.Model):
         verbose_name="استفاده از قرارداد استدلال کشف‌شده",
         help_text="برای استفاده از قرارداد و سطح‌های دستی این گزینه را بردارید.",
     )
+    canonical_provider = models.SlugField(
+        blank=True, max_length=100, verbose_name="ارائه‌دهندهٔ مرجع تأییدشده"
+    )
+    canonical_model = models.CharField(
+        blank=True, max_length=200, verbose_name="شناسهٔ مرجع تأییدشده"
+    )
+    capability_reviewed_at = models.DateTimeField(null=True, editable=False)
+    catalog_seen_at = models.DateTimeField(null=True, editable=False)
+    probe_data = models.JSONField(default=dict, editable=False)
     discovery_data = models.JSONField(default=dict, editable=False)
     reasoning_overrides = models.JSONField(default=dict, blank=True)
     capability_overrides = models.JSONField(
@@ -201,6 +224,8 @@ class LanguageModel(models.Model):
 
     def clean(self):
         super().clean()
+        if bool(self.canonical_provider) != bool(self.canonical_model):
+            raise ValidationError("ارائه‌دهنده و شناسهٔ مرجع را با هم تعیین کنید.")
         if self.connection_id:
             same_id = LanguageModel.objects.filter(
                 connection_id=self.connection_id, model_id=self.model_id

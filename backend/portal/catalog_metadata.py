@@ -12,8 +12,18 @@ FLAGS = (
     "streaming",
     "structured_output",
     "json_mode",
+    "image_input",
+    "audio_input",
+    "audio_output",
+    "video_input",
+    "file_input",
+    "parallel_tool_calling",
+    "function_calling",
+    "temperature",
+    "top_p",
+    "prompt_caching",
 )
-LIMITS = ("context_window", "max_output_tokens")
+LIMITS = ("context_window", "max_output_tokens", "provider_output_limit")
 
 
 def positive(value):
@@ -47,9 +57,14 @@ def levels(values):
 def modalities(facts, inputs, outputs):
     if strings(inputs):
         facts["vision"] = "image" in inputs
+        for mode in ("image", "audio", "video"):
+            facts[mode + "_input"] = mode in inputs
+        facts["file_input"] = bool({"file", "pdf"}.intersection(inputs))
     if strings(outputs):
         facts.update(
-            text_generation="text" in outputs, image_generation="image" in outputs
+            audio_output="audio" in outputs,
+            text_generation="text" in outputs,
+            image_generation="image" in outputs,
         )
 
 
@@ -58,6 +73,7 @@ def registry_facts(row):
     for key, target in (
         ("reasoning", "reasoning"),
         ("tool_call", "tool_calling"),
+        ("temperature", "temperature"),
         ("structured_output", "structured_output"),
     ):
         if type(row.get(key)) is bool:
@@ -184,6 +200,13 @@ def openrouter_facts(facts, row):
 def provider_facts(row, kind):
     facts = {}
     caps = row.get("capabilities")
+    formats = row.get("reasoning_response_formats")
+    if strings(formats):
+        facts["reasoning_formats"] = [
+            f
+            for f in ("reasoning_content", "reasoning", "reasoning_details")
+            if f in formats
+        ]
     if isinstance(caps, dict):
         for key in FLAGS:
             if type(caps.get(key)) is bool:
@@ -204,6 +227,7 @@ def provider_facts(row, kind):
         )
     top = row.get("top_provider")
     for key, value in (
+        ("provider_output_limit", row.get("provider_output_limit")),
         ("context_window", row.get("context_length", row.get("context_window"))),
         (
             "max_output_tokens",
@@ -214,6 +238,23 @@ def provider_facts(row, kind):
     ):
         if positive(value):
             facts[key] = value
+    descriptor = row.get("reasoning")
+    if isinstance(descriptor, dict):
+        for name, flag in (
+            ("supported", "reasoning"),
+            ("mandatory", "reasoning_mandatory"),
+            ("can_disable", "reasoning_toggle"),
+            ("default_enabled", "default_enabled"),
+        ):
+            if type(descriptor.get(name)) is bool:
+                facts[flag] = descriptor[name]
+        if isinstance(descriptor.get("supported_efforts"), list):
+            facts["efforts"] = levels(descriptor["supported_efforts"])
+        if valid_effort(descriptor.get("default_effort")):
+            facts["default_effort"] = descriptor["default_effort"]
+        budget = descriptor.get("budget_tokens")
+        if isinstance(budget, dict):
+            option_facts(facts, [{**budget, "type": "budget_tokens"}])
     if "supported_reasoning_efforts" in row:
         facts["efforts"] = levels(row["supported_reasoning_efforts"])
     params = row.get("supported_parameters")
@@ -232,8 +273,12 @@ def provider_facts(row, kind):
                 and "options" in param
             ):
                 facts["efforts"] = levels(param["options"])
+                if valid_effort(param.get("default")):
+                    facts["default_effort"] = param["default"]
                 if type(param.get("required")) is bool:
                     facts["effort_required"] = param["required"]
+        if len(names) <= 128:
+            facts["supported_parameters"] = sorted(n for n in names if valid_effort(n))
         if names.intersection({"reasoning", "reasoning_effort"}):
             facts.setdefault("reasoning", True)
         if "reasoning_effort" in names and kind != "openrouter":
@@ -249,6 +294,16 @@ def provider_facts(row, kind):
         ):
             if kind == "openrouter" or param in names:
                 facts.setdefault(flag, param in names)
+        for param, flag in (
+            ("parallel_tool_calls", "parallel_tool_calling"),
+            ("stream", "streaming"),
+            ("function_call", "function_calling"),
+            ("functions", "function_calling"),
+            ("temperature", "temperature"),
+            ("top_p", "top_p"),
+        ):
+            if param in names:
+                facts[flag] = True
         if "response_format" in names:
             facts.setdefault("json_mode", True)
         if kind != "openrouter":
@@ -287,6 +342,17 @@ def provider_facts(row, kind):
         facts["efforts"] = levels(row["reasoning_effort"])
         if facts["efforts"]:
             facts.setdefault("reasoning", True)
+    for path, wire in (
+        ("reasoning.effort", "router_effort"),
+        ("thinking.effort", "thinking_effort"),
+    ):
+        for desc in params if isinstance(params, list) else []:
+            if isinstance(desc, dict) and desc.get("name") == path:
+                facts.update(wire=wire, reasoning=True)
+                if "options" in desc:
+                    facts["efforts"] = levels(desc["options"])
+                if valid_effort(desc.get("default")):
+                    facts["default_effort"] = desc["default"]
     option_facts(facts, row.get("reasoning_options"))
     if "disabled_reasoning_efforts" in row:
         facts["disabled_efforts"] = levels(row["disabled_reasoning_efforts"])
@@ -305,6 +371,7 @@ def provider_facts(row, kind):
             "native_effort": {"reasoning_effort"},
             "effort": {"reasoning_effort"},
             "router_effort": {"reasoning"},
+            "thinking_effort": {"thinking"},
             "toggle_effort": {"thinking", "reasoning_effort"},
             "thinking_controls": {"thinking"},
             "budget_tokens": {"thinking"},
@@ -318,6 +385,7 @@ def provider_facts(row, kind):
             or isinstance(p, dict)
             and isinstance(p.get("name"), str)
         }
+        names.update(p.split(".")[0] for p in tuple(names))
         if "thinking.type" in names:
             names.add("thinking")
         if not roots.get(facts["wire"], set()).issubset(names):

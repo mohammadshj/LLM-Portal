@@ -7,7 +7,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import registry
+from . import registry, connection_auth
 from .capabilities import connection_signature
 from .catalog_metadata import provider_facts
 from .discovery_http import DiscoveryError, credential, read_json
@@ -48,7 +48,34 @@ def listing(connection):
     else:
         raise DiscoveryError("endpoint")
     params = {"output_modalities": "all"} if kind == "openrouter" else None
-    data = read_json(path, key, 8 * 1024 * 1024, params=params)
+    method = connection_auth.method(connection)
+
+    def fetch(selected):
+        return read_json(
+            path,
+            connection_auth.headers(connection, key, selected),
+            8 * 1024 * 1024,
+            params=params,
+        )
+
+    try:
+        data = fetch(method)
+    except DiscoveryError as exc:
+        if not (
+            connection.auth_method == "auto"
+            and key
+            and exc.code == "auth"
+            and exc.hint in connection_auth.HEADERS
+            and exc.hint != method
+        ):
+            raise
+        method = exc.hint
+        data = fetch(method)
+    detection = (
+        {"method": method, "scope": connection_auth.scope(connection)}
+        if key and connection.auth_method == "auto"
+        else {}
+    )
     if isinstance(data, dict) and any(
         data.get(key)
         for key in ("has_more", "next", "next_page_token", "nextPageToken")
@@ -84,8 +111,14 @@ def listing(connection):
         if key and contains_credential(facts, key):
             errors.append({"row": index, "code": "invalid_metadata"})
             continue
-        entries[ident] = (name, facts, index)
-    return entries, errors, duplicates
+        declared = row.get("canonical_model_id")
+        author = row.get("registry_provider")
+        if not clean_text(declared, 200) or (key and key in declared):
+            declared, author = None, None
+        if not clean_text(author, 100) or (key and key in author):
+            author = None
+        entries[ident] = (name, facts, index, declared, author)
+    return entries, errors, duplicates, detection
 
 
 def sync_models(pk):
@@ -103,8 +136,10 @@ def sync_models(pk):
         conn.sync_started_at, conn.sync_result = started, {"status": "running"}
         conn.save(update_fields=["sync_started_at", "sync_result"])
     try:
-        entries, errors, duplicates = listing(conn)
-        catalog, cache = registry.lookup(conn)
+        entries, errors, duplicates, detection = listing(conn)
+        index, preferred, cache, catalog_status, source_times = (
+            registry.identity_catalog(conn)
+        )
         with transaction.atomic():
             current = ModelConnection.objects.select_for_update().get(pk=pk)
             signature = connection_signature(conn)
@@ -119,9 +154,9 @@ def sync_models(pk):
                 connection=current
             ):
                 existing[model.model_id].append(model)
-            new, changed = [], []
+            new, changed, seen = [], [], []
             unchanged = 0
-            for ident, (name, provider, row) in entries.items():
+            for ident, (name, provider, row, declared, author) in entries.items():
                 matches = existing.get(ident, [])
                 if len(matches) > 1:
                     errors.append({"row": row, "code": "existing_duplicates"})
@@ -141,22 +176,65 @@ def sync_models(pk):
                         else "max_tokens",
                     )
                 )
+                if matches:
+                    seen.append(model.pk)
+                model.catalog_seen_at = started
                 old = model.discovery_data
                 managed_name = not matches or (
                     old.get("managed_name", False) and model.name == old.get("name")
                 )
+                manual = (
+                    (model.canonical_provider, model.canonical_model)
+                    if model.canonical_model
+                    else None
+                )
+                identity, inferred, sources = index.match(
+                    declared or ident, author or preferred, manual
+                )
+                if declared and not manual:
+                    identity["declared_id"] = declared
+                if (
+                    identity["status"] == "unknown"
+                    and not manual
+                    and old.get("identity", {}).get("status") != "manual"
+                    and old.get("identity", {}).get("declared_id") == declared
+                    and old.get("connection") == signature
+                    and old.get("model_id") == ident
+                    and not inferred
+                    and not index.facts
+                    and (
+                        cache == "unavailable"
+                        or "unavailable" in catalog_status.values()
+                    )
+                ):
+                    identity = old.get("identity", identity)
+                    inferred, sources = (
+                        old.get("registry", {}),
+                        old.get("registry_sources", {}),
+                    )
                 data = {
                     "model_id": ident,
                     "name": name,
                     "managed_name": managed_name,
                     "connection": signature,
                     "provider": provider,
-                    "registry": old.get("registry", {})
-                    if cache == "unavailable"
-                    and old.get("connection") == signature
-                    and old.get("model_id") == ident
-                    else catalog.get(ident, {}),
+                    "registry": inferred,
+                    "identity": identity,
+                    "registry_sources": sources,
+                    "registry_checked_at": {
+                        k: source_times[k]
+                        for k in set(sources.values())
+                        if k in source_times
+                    },
                 }
+                if (
+                    old.get("provider") != provider
+                    or old.get("connection") != signature
+                    or not old.get("discovered_at")
+                ):
+                    data["discovered_at"] = started.isoformat()
+                else:
+                    data["discovered_at"] = old["discovered_at"]
                 if old == data:
                     unchanged += 1
                     continue
@@ -164,6 +242,7 @@ def sync_models(pk):
                     model.name = name
                 model.discovery_data = data
                 (changed if matches else new).append(model)
+            LanguageModel.objects.filter(pk__in=seen).update(catalog_seen_at=started)
             LanguageModel.objects.bulk_create(new, batch_size=100)
             if changed:
                 LanguageModel.objects.bulk_update(
@@ -181,9 +260,13 @@ def sync_models(pk):
                 "errors": len(errors),
                 "issues": errors[:25],
                 "registry": cache,
+                "catalogs": catalog_status,
             }
             current.sync_result, current.last_synced_at = result, timezone.now()
-            current.save(update_fields=["sync_result", "last_synced_at"])
+            current.auth_detection = detection
+            current.save(
+                update_fields=["sync_result", "last_synced_at", "auth_detection"]
+            )
             return result
     except DiscoveryError as exc:
         ModelConnection.objects.filter(pk=pk, sync_started_at=started).update(

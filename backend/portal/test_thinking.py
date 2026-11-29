@@ -324,8 +324,8 @@ class ThinkingTests(TestCase):
         self.model.thinking_contract = "toggle_effort"
         self.model.provider_output_limit = 100
         self.model.save()
-        with self.assertRaises(ValidationError):
-            reserve_turn(self.user, self.chat, "q", [self.model.pk])
+        _, jobs = reserve_turn(self.user, self.chat, "q", [self.model.pk])
+        self.assertEqual(jobs[0].model.max_output_tokens, 100)
 
 
 class ThinkingWireTests(SimpleTestCase):

@@ -390,6 +390,26 @@ class ModelUsage(models.Model):
         ]
 
 
+class SystemSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    enable_model_comparison = models.BooleanField(
+        default=False, verbose_name="فعال‌سازی قابلیت مقایسه مدل‌ها"
+    )
+
+    class Meta:
+        verbose_name = verbose_name_plural = "تنظیمات سامانه"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="one_system_settings")
+        ]
+
+    @classmethod
+    def comparison_enabled(cls):
+        return cls.objects.filter(pk=1, enable_model_comparison=True).exists()
+
+    def __str__(self):
+        return self._meta.verbose_name
+
+
 class BillingPolicy(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     default_credit_rial = models.PositiveBigIntegerField(default=0, editable=False)

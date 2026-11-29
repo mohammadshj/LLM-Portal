@@ -349,6 +349,7 @@ function Turn({
 }) {
   const question = turn.find((m) => m.role === "user");
   const replies = turn.filter((m) => m.role === "assistant");
+  const compare = actions.comparisonEnabled && replies.length > 1;
   const [tab, setTab] = useState(0);
   return (
     <section className="turn">
@@ -365,7 +366,7 @@ function Turn({
           }
         />
       )}
-      {replies.length > 1 && (
+      {compare && (
         <div
           className="compare-tabs"
           role="group"
@@ -382,12 +383,12 @@ function Turn({
           ))}
         </div>
       )}
-      <div className="responses" data-count={replies.length}>
+      <div className="responses" data-columns={compare ? replies.length : 1}>
         {replies.map((m, i) => (
           <div
             key={m.model_id ?? m.id}
             className="compare-column"
-            data-visible={i === Math.min(tab, replies.length - 1)}
+            data-visible={!compare || i === Math.min(tab, replies.length - 1)}
           >
             <ResponseCard
               m={m}

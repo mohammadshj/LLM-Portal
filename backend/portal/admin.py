@@ -24,7 +24,7 @@ from .billing_admin import PriceForm, money_field, manage_credit, ledger_link
 from django.db.models import Sum, Count, Max, Q, F
 from .discovery import sync_models
 from .discovery_http import DiscoveryError, ERRORS
-from .models import Account, LanguageModel, Message, ModelConnection
+from .models import Account, LanguageModel, Message, ModelConnection, SystemSettings
 
 
 class PortalUserFields(forms.Form):
@@ -588,3 +588,17 @@ class ModelConnectionAdmin(CatalogAdmin):
         except DiscoveryError as exc:
             self.message_user(request, str(exc), messages.ERROR)
         return redirect("admin:portal_modelconnection_change", pk)
+
+
+@admin.register(SystemSettings)
+class SystemSettingsAdmin(admin.ModelAdmin):
+    fields = ["enable_model_comparison"]
+    list_display = ["__str__", "enable_model_comparison"]
+
+    def has_add_permission(self, request):
+        return (
+            super().has_add_permission(request) and not SystemSettings.objects.exists()
+        )
+
+    def has_delete_permission(self, request, obj=None):
+        return False

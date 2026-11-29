@@ -13,7 +13,13 @@ from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
-from .models import Conversation, LanguageModel, ModelConnection, ModelUsage
+from .models import (
+    SystemSettings,
+    Conversation,
+    LanguageModel,
+    ModelConnection,
+    ModelUsage,
+)
 from .test_providers import mock_http as upstream
 
 
@@ -113,6 +119,9 @@ class ConnectionTests(TestCase):
         )
 
     def test_each_connection_uses_only_its_endpoint_and_key(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         seen = []
 
         def handler(request):
@@ -200,6 +209,9 @@ class ConnectionTests(TestCase):
         self.assertGreater(self.model_a.max_output_tokens, limit)
 
     def test_multiple_models_share_one_connection(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         extra = LanguageModel.objects.create(
             input_price_per_million_rial=0,
             output_price_per_million_rial=0,
@@ -330,6 +342,9 @@ class ConnectionTests(TestCase):
         self.assertEqual(seen, ["https://first.example/v1/chat/completions"])
 
     def test_api_comparison_routing_partial_failure_and_no_connection_leak(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         account = self.user.account
         models = self.api.get("/api/models/").data
         self.assertEqual(

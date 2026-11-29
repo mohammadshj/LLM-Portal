@@ -606,12 +606,15 @@ progress::-moz-progress-bar {
   gap: 12px;
   align-items: start;
 }
-.responses[data-count="1"] {
+.responses[data-columns="1"] {
   display: block;
   max-width: 800px;
   margin-inline: auto;
 }
-.responses[data-count="2"] {
+.responses[data-columns="1"] > .compare-column + .compare-column {
+  margin-block-start: 12px;
+}
+.responses[data-columns="2"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .compare-column {
@@ -672,7 +675,7 @@ progress::-moz-progress-bar {
   padding: 16px;
   overflow-wrap: anywhere;
 }
-.responses:not([data-count="1"]) .card-body {
+.responses:not([data-columns="1"]) .card-body {
   max-height: 65vh;
   overflow: auto;
 }
@@ -1053,13 +1056,13 @@ dialog::backdrop {
   }
 }
 @container (max-width:800px) {
-  .responses[data-count="3"] {
+  .responses[data-columns="3"] {
     display: block;
   }
-  .turn:has(.responses[data-count="3"]) .compare-tabs {
+  .turn:has(.responses[data-columns="3"]) .compare-tabs {
     display: flex;
   }
-  .responses[data-count="3"] .compare-column[data-visible="false"] {
+  .responses[data-columns="3"] .compare-column[data-visible="false"] {
     display: none;
   }
 }
@@ -1091,7 +1094,7 @@ dialog::backdrop {
   .compare-column[data-visible="false"] {
     display: none;
   }
-  .responses:not([data-count="1"]) .card-body {
+  .responses:not([data-columns="1"]) .card-body {
     max-height: none;
   }
   .thread-content {
@@ -1555,11 +1558,11 @@ dialog::backdrop {
   width: 15px;
 }
 .thread-content:not(
-  :has(.responses[data-count="2"], .responses[data-count="3"])
+  :has(.responses[data-columns="2"], .responses[data-columns="3"])
 ) {
   max-width: calc(840px + 2 * var(--space));
 }
-.responses[data-count="1"] {
+.responses[data-columns="1"] {
   max-width: 840px;
 }
 .model-mark {

@@ -26,14 +26,18 @@ const starters = [
   },
   { icon: Languages, title: "ترجمه متن", prompt: "متن زیر را ترجمه کن:\n" },
 ];
-export function Welcome() {
+export function Welcome({ comparisonEnabled }: { comparisonEnabled: boolean }) {
   return (
     <section className="hero">
       <span className="welcome-mark">
         <Sparkles aria-hidden="true" />
       </span>
       <h2>چطور می‌توانم کمک کنم؟</h2>
-      <p>با یک مدل گفتگو کنید یا پاسخ چند مدل را کنار هم بسنجید.</p>
+      <p>
+        {comparisonEnabled
+          ? "با یک مدل گفتگو کنید یا پاسخ چند مدل را کنار هم بسنجید."
+          : "یک مدل انتخاب کنید و پیام خود را بنویسید."}
+      </p>
     </section>
   );
 }

@@ -60,7 +60,10 @@ function ModelSelector({
       (m.reasoning_profile.controls.length || m.reasoning_profile.mandatory),
   );
   return (
-    <Dialog title="انتخاب مدل‌ها" onClose={close}>
+    <Dialog
+      title={mode === "chat" ? "انتخاب مدل" : "انتخاب مدل‌ها"}
+      onClose={close}
+    >
       <div className="dialog-form">
         <p className="muted">
           {mode === "chat"
@@ -100,7 +103,8 @@ function ModelSelector({
                   >
                     <label>
                       <input
-                        type="checkbox"
+                        type={mode === "chat" ? "radio" : "checkbox"}
+                        name={mode === "chat" ? "chat-model" : undefined}
                         aria-label={m.name}
                         checked={checked}
                         disabled={

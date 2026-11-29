@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from .models import (
+    SystemSettings,
     Account,
     Conversation,
     LanguageModel,
@@ -141,6 +142,9 @@ class PortalTests(TestCase):
         )
 
     def test_comparison_records_usage_and_separate_histories(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         with mock_completion(return_value=("answer", 10, 20)) as provider:
             self.assertEqual(
                 self.send(model_ids=[self.a.pk, self.b.pk]).status_code, 200
@@ -187,6 +191,9 @@ class PortalTests(TestCase):
         self.assertEqual(self.send().status_code, 400)
 
     def test_partial_failure_preserves_success_and_usage(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         with mock_completion(
             side_effect=[("answer", 10, 20), ProviderError("unavailable")],
         ):

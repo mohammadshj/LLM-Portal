@@ -15,7 +15,14 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from .branches import BranchState, RequestConflict, UNSPECIFIED
-from .models import Account, Conversation, LanguageModel, Message, ModelUsage
+from .models import (
+    Account,
+    Conversation,
+    LanguageModel,
+    Message,
+    ModelUsage,
+    SystemSettings,
+)
 from .capabilities import runtime_model, validate_reasoning_overrides
 from .thinking import validate_capabilities
 from .reasoning_profiles import legacy_selection
@@ -399,6 +406,10 @@ def reserve_turn(
             )
         if not 1 <= len(model_ids) <= 3 or len(set(model_ids)) != len(model_ids):
             raise ValidationError("یک تا سه مدل متفاوت انتخاب کنید.")
+        if len(model_ids) > 1 and not SystemSettings.comparison_enabled():
+            raise ValidationError(
+                "مقایسهٔ مدل‌ها غیرفعال است. برای این پیام یک مدل انتخاب کنید."
+            )
         models = list(
             LanguageModel.objects.filter(pk__in=model_ids, enabled=True)
             .select_related("connection")

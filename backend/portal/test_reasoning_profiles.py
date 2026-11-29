@@ -13,7 +13,7 @@ from .capabilities import (
 )
 from .catalog_metadata import provider_facts, registry_facts
 from .discovery import sync_models
-from .models import Conversation, Message, ModelConnection
+from .models import SystemSettings, Conversation, Message, ModelConnection
 from .reasoning_admin import CatalogModelForm
 from .test_connections import upstream
 
@@ -216,6 +216,9 @@ class ProfileTests(TestCase):
             profile.payload({"budget": 40, "effort": "low"})
 
     def test_structured_request_and_default_through_mock_http(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         rows = [
             {
                 "id": "range",

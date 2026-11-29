@@ -6,6 +6,7 @@ import type { Message } from "./types";
 import type { Revision } from "./useChats";
 
 export type VersionActions = {
+  comparisonEnabled: boolean;
   stopModel: (request: string, model: number) => Promise<void>;
   feedback: (id: number, value: "up" | "down" | "") => Promise<void>;
   versions: Record<number, number[]>;
@@ -28,7 +29,9 @@ export function UserTurn({
   status?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [changeModels, setChangeModels] = useState(false);
+  const [useComposer, setUseComposer] = useState(false);
+  const needsSingleModel = !actions.comparisonEnabled && replies.length > 1;
+  const changeModels = needsSingleModel || useComposer;
   const versions = actions.versions[question.id] ?? [question.id];
   const index = versions.indexOf(question.id);
   function arrow(label: string, target: number | undefined, older: boolean) {
@@ -75,7 +78,7 @@ export function UserTurn({
               disabled={actions.locked || draft !== null}
               onClick={() => {
                 setDraft(question.content);
-                setChangeModels(!replies.length);
+                setUseComposer(!replies.length);
               }}
             >
               <Pencil />
@@ -108,15 +111,22 @@ export function UserTurn({
             onChange={(e) => setDraft(e.target.value)}
             disabled={actions.locked}
           />
-          <label>
-            <input
-              type="checkbox"
-              checked={changeModels}
-              disabled={actions.locked || !replies.length}
-              onChange={(e) => setChangeModels(e.target.checked)}
-            />{" "}
-            استفاده از مدل‌ها و تنظیمات کادر ارسال
-          </label>
+          {!needsSingleModel && (
+            <label>
+              <input
+                type="checkbox"
+                checked={changeModels}
+                disabled={actions.locked || !replies.length}
+                onChange={(e) => setUseComposer(e.target.checked)}
+              />{" "}
+              {actions.comparisonEnabled
+                ? "استفاده از مدل‌ها و تنظیمات کادر ارسال"
+                : "استفاده از مدل و تنظیمات کادر ارسال"}
+            </label>
+          )}
+          {needsSingleModel && (
+            <small>این نسخه با مدل انتخابی کادر ارسال پاسخ می‌گیرد.</small>
+          )}
           <small>
             {(changeModels
               ? actions.selectedNames

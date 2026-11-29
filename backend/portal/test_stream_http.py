@@ -13,7 +13,14 @@ from django.contrib.auth import get_user_model
 from django.core.asgi import get_asgi_application
 from django.test import Client, TransactionTestCase
 
-from .models import Account, Conversation, LanguageModel, Message, ModelConnection
+from .models import (
+    SystemSettings,
+    Account,
+    Conversation,
+    LanguageModel,
+    Message,
+    ModelConnection,
+)
 from .providers import ProviderError, ProviderEvent
 
 
@@ -341,6 +348,9 @@ class StreamHTTPTests(TransactionTestCase):
         )
 
     async def test_stopping_one_model_keeps_sibling_stream_and_settlement_alive(self):
+        await SystemSettings.objects.aupdate_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         chat = self.chats[0]
         payload = self.payload(chat, self.models[:2])
         release = asyncio.Event()
@@ -463,6 +473,9 @@ class StreamHTTPTests(TransactionTestCase):
         )
 
     async def test_three_models_stream_independently_into_one_turn(self):
+        await SystemSettings.objects.aupdate_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         started = {model.pk: asyncio.Event() for model in self.models}
         gates = {model.pk: asyncio.Event() for model in self.models}
 
@@ -481,6 +494,9 @@ class StreamHTTPTests(TransactionTestCase):
                 await asyncio.wait_for(
                     asyncio.gather(*(event.wait() for event in started.values())),
                     timeout=5,
+                )
+                await SystemSettings.objects.filter(pk=1).aupdate(
+                    enable_model_comparison=False
                 )
                 for model in reversed(self.models):
                     gates[model.pk].set()

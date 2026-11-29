@@ -55,6 +55,7 @@ export function Workspace({
   onLogout: () => void;
 }) {
   const [user, setUser] = useState(initialUser);
+  const comparisonEnabled = user.enable_model_comparison === true;
   const [models, setModels] = useState<Model[]>([]);
   const [modelsLoading, setModelsLoading] = useState(true);
   const [modelError, setModelError] = useState("");
@@ -122,7 +123,10 @@ export function Workspace({
         life.current?.signal,
       );
       if (version === usageVersion.current) {
-        setUser((old) => applyCredit(old, data));
+        setUser((old) => ({
+          ...applyCredit(old, data),
+          enable_model_comparison: data.enable_model_comparison,
+        }));
         setQuotaStale(false);
       }
     } catch {
@@ -135,7 +139,11 @@ export function Workspace({
       if (!document.hidden) void refreshUsage();
     };
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
   }, [refreshUsage]);
   const chats = useChats(
     history.refresh,
@@ -159,14 +167,20 @@ export function Workspace({
     }
     return ids;
   }, [chat.detail?.messages]);
-  const mode = chat.mode ?? (previousModels.length > 1 ? "compare" : "chat");
+  const mode = comparisonEnabled
+    ? (chat.mode ?? (previousModels.length > 1 ? "compare" : "chat"))
+    : "chat";
   const usable = models.filter(available);
   function choices(target: Mode) {
     const local = target === "chat" ? chat.single : chat.selection;
-    if (local) return local.filter((id) => usable.some((m) => m.id === id));
+    if (local)
+      return local
+        .filter((id) => usable.some((m) => m.id === id))
+        .slice(0, target === "chat" ? 1 : 3);
     const prior = previousModels.filter((id) =>
       usable.some((m) => m.id === id),
     );
+    if (!comparisonEnabled && prior.length) return prior.slice(0, 1);
     if (
       (target === "chat" && prior.length === 1) ||
       (target === "compare" && prior.length >= 2)
@@ -348,20 +362,26 @@ export function Workspace({
         ) : (
           <>
             <div className="chat-stage">
-              {emptyStage && <Welcome />}
-              <div className="mode-switch" role="group" aria-label="حالت گفتگو">
-                {(["chat", "compare"] as const).map((v) => (
-                  <button
-                    key={v}
-                    disabled={processing}
-                    aria-pressed={mode === v}
-                    onClick={() => choose(choices(v), v)}
-                  >
-                    {v === "chat" ? <MessagesSquare /> : <Columns2 />}
-                    {v === "chat" ? "گفتگو" : "مقایسه مدل‌ها"}
-                  </button>
-                ))}
-              </div>
+              {emptyStage && <Welcome comparisonEnabled={comparisonEnabled} />}
+              {comparisonEnabled && (
+                <div
+                  className="mode-switch"
+                  role="group"
+                  aria-label="حالت گفتگو"
+                >
+                  {(["chat", "compare"] as const).map((v) => (
+                    <button
+                      key={v}
+                      disabled={processing}
+                      aria-pressed={mode === v}
+                      onClick={() => choose(choices(v), v)}
+                    >
+                      {v === "chat" ? <MessagesSquare /> : <Columns2 />}
+                      {v === "chat" ? "گفتگو" : "مقایسه مدل‌ها"}
+                    </button>
+                  ))}
+                </div>
+              )}
               {!emptyStage && (
                 <Thread
                   key={"thread-" + activeId}
@@ -381,6 +401,7 @@ export function Workspace({
                   ) : (
                     <MessageList
                       actions={{
+                        comparisonEnabled,
                         stopModel: async (request, model) => {
                           await api(
                             `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,

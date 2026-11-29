@@ -48,3 +48,17 @@ test("model preferences are scoped per user and recover from invalid saved data"
     delete globalThis.localStorage;
   }
 });
+
+test("legacy multi-model preferences leave only one candidate for the single-model picker", () => {
+  globalThis.localStorage = {
+    getItem: () =>
+      JSON.stringify({ chat: [7, 8, 9], compare: [9, 8], recent: [8, 7] }),
+  };
+  try {
+    const prefs = readPreferences("existing-user");
+    assert.deepEqual(prefs.chat, [7]);
+    assert.deepEqual(prefs.compare, [9, 8]);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});

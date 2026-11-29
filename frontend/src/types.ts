@@ -9,6 +9,7 @@ export type Credit = {
 export type User = Credit & {
   username: string;
   is_staff: boolean;
+  enable_model_comparison: boolean;
 };
 export type ReasoningSettings = {
   toggle?: boolean;

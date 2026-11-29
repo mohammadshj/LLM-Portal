@@ -10,13 +10,23 @@ from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
 from rest_framework.test import APIClient
 
 from .branches import BranchState, RequestConflict
-from .models import Account, Conversation, LanguageModel, Message, ModelConnection
+from .models import (
+    SystemSettings,
+    Account,
+    Conversation,
+    LanguageModel,
+    Message,
+    ModelConnection,
+)
 from .services import finish_reply, reserve_turn
 from .test_connections import success, upstream
 
 
 class RevisionTests(TestCase):
     def setUp(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         self.owner = get_user_model().objects.create_user("author")
         self.client = APIClient()
         self.client.force_authenticate(self.owner)

@@ -18,7 +18,14 @@ from rest_framework.views import APIView
 
 from .billing import balance
 from .branches import BranchState, UNSPECIFIED
-from .models import Account, Conversation, LanguageModel, Message, ModelUsage
+from .models import (
+    Account,
+    Conversation,
+    LanguageModel,
+    Message,
+    ModelUsage,
+    SystemSettings,
+)
 from .permissions import IsPortalAdmin, is_portal_admin
 from .serializers import (
     BranchSelectionSerializer,
@@ -74,6 +81,7 @@ def me(request):
         {
             "username": request.user.username,
             "is_staff": is_portal_admin(request.user),
+            "enable_model_comparison": SystemSettings.comparison_enabled(),
             "token_limit": account.token_limit,
             "tokens_used": account.tokens_used,
             **balance(account),

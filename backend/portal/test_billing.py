@@ -14,6 +14,7 @@ from rest_framework.exceptions import ValidationError as InvalidRequest
 
 from . import billing
 from .models import (
+    SystemSettings,
     Account,
     BillingPolicy,
     Conversation,
@@ -28,6 +29,9 @@ from .tokens import Usage
 
 class BillingTests(TestCase):
     def setUp(self):
+        SystemSettings.objects.update_or_create(
+            pk=1, defaults={"enable_model_comparison": True}
+        )
         self.owner = User.objects.create_user("buyer")
         self.admin = User.objects.create_superuser("manager")
         self.chat = Conversation.objects.create(user=self.owner, title="private")

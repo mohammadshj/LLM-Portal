@@ -140,11 +140,25 @@ async function run() {
     records.some((record) => record.event === event && record.task === task);
   let browser;
   let seeded = false;
+  let savedComparison;
+  function setComparison(enabled) {
+    django(
+      `from portal.models import SystemSettings
+SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison":params["enabled"]})`,
+      { enabled },
+    );
+  }
   try {
     await until(
       () => records.some((record) => record.event === "ready"),
       "Mock did not start",
     );
+    savedComparison = django(
+      "from portal.models import SystemSettings; print(int(SystemSettings.comparison_enabled()))",
+    )
+      .trim()
+      .endsWith("1");
+    setComparison(false);
     seeded = true;
     django(prepare, { password, port: records[0].port });
     browser = await chromium.launch({
@@ -207,6 +221,26 @@ async function run() {
     await page.locator(".hero").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await capture("workspace");
+    const modeSwitch = page.getByRole("group", { name: "حالت گفتگو" });
+    async function refreshComparison(enabled) {
+      setComparison(enabled);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await modeSwitch.waitFor({ state: enabled ? "visible" : "hidden" });
+    }
+    assert.equal(await modeSwitch.count(), 0);
+    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
+    const single = page.getByRole("radio", {
+      name: user + " fast",
+      exact: true,
+    });
+    await single.check();
+    await page
+      .getByRole("radio", { name: user + " slow", exact: true })
+      .check();
+    assert.equal(await single.isChecked(), false);
+    assert.equal(await page.getByRole("radio", { checked: true }).count(), 1);
+    await page.getByRole("button", { name: "انجام شد" }).click();
+    await refreshComparison(true);
     await page.getByRole("button", { name: /بازنویسی متن/ }).click();
     assert.ok(
       (await page.locator("#prompt").inputValue()).includes("بازنویسی"),
@@ -222,19 +256,23 @@ async function run() {
       await page
         .getByRole("button", { name: "انتخاب مدل", exact: true })
         .click();
+      const role = models.length === 1 ? "radio" : "checkbox";
       await page
-        .getByRole("checkbox", { name: user + " fast", exact: true })
+        .getByRole(role, { name: user + " fast", exact: true })
         .waitFor();
-      while (await page.getByRole("checkbox", { checked: true }).count()) {
-        await page.getByRole("checkbox", { checked: true }).first().uncheck();
+      while (
+        role === "checkbox" &&
+        (await page.getByRole(role, { checked: true }).count())
+      ) {
+        await page.getByRole(role, { checked: true }).first().uncheck();
       }
       const filter = page.getByRole("textbox", { name: "جست‌وجوی مدل" });
       await filter.fill(user);
-      assert.equal(await page.getByRole("checkbox").count(), catalogSize);
+      assert.equal(await page.getByRole(role).count(), catalogSize);
       await filter.fill("");
       for (const model of models) {
         await page
-          .getByRole("checkbox", { name: user + " " + model, exact: true })
+          .getByRole(role, { name: user + " " + model, exact: true })
           .check();
       }
       if (models.length === 3)
@@ -356,6 +394,18 @@ async function run() {
       async () => (await slowClock.getAttribute("datetime")) !== initial,
       "The timer did not advance while waiting for more tokens",
     );
+    // Turn off admission after all three providers have started; keep every live reply.
+    await refreshComparison(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await thread.locator(".assistant:visible").count(), 3);
+    assert.equal(
+      await page
+        .getByRole("group", { name: "انتخاب پاسخ برای مطالعه" })
+        .count(),
+      0,
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await refreshComparison(true);
     await start(B, ["fast"], "high");
     await start(C, ["fast"], "off");
     assert.equal(records.filter((r) => r.event === "finished").length, 0);
@@ -687,7 +737,7 @@ async function run() {
         .getByRole("dialog")
         .getByRole("textbox", { name: "جست‌وجوی مدل" })
         .fill(user);
-      assert.equal(await phone.getByRole("checkbox").count(), 3);
+      assert.equal(await phone.getByRole("radio").count(), 3);
       await phone.getByRole("button", { name: "انجام شد" }).tap();
       await phone.getByRole("button", { name: "باز کردن گفتگوها" }).tap();
       await phone.getByRole("button", { name: A, exact: true }).tap();
@@ -789,7 +839,7 @@ conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_milli
     await page.getByRole("button", { name: "گفتگو", exact: true }).click();
     await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
     await page
-      .getByRole("checkbox", { name: user + " catalog", exact: true })
+      .getByRole("radio", { name: user + " catalog", exact: true })
       .check();
     await page.getByRole("button", { name: "انجام شد" }).click();
     const title = "مدل کشف‌شده";
@@ -845,6 +895,47 @@ conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_milli
     release(separate + "/fast");
     await cards.filter({ hasText: "LAST[" + separate + "/fast]" }).waitFor();
     await stop.waitFor({ state: "hidden" });
+    await page
+      .getByRole("button", { name: "ویرایش پیام", exact: true })
+      .first()
+      .click();
+    await refreshComparison(false);
+    assert.equal(
+      await page.locator(".revision-editor input[type=checkbox]").count(),
+      0,
+    );
+    const edited = "ویرایش تک‌مدلی";
+    await page
+      .getByRole("textbox", { name: "متن ویرایش‌شدهٔ پیام" })
+      .fill(edited);
+    const wireRequest = page.waitForRequest(
+      (r) => r.url().endsWith("/stream/") && r.method() === "POST",
+    );
+    await page.getByRole("button", { name: "ذخیره و ارسال" }).click();
+    const wire = (await wireRequest).postDataJSON();
+    assert.equal(wire.model_ids.length, 1);
+    assert.ok(wire.edit_of);
+    await until(
+      () =>
+        records.some(
+          (r) => r.event === "started" && r.task.startsWith(edited + "/"),
+        ),
+      "single-model edit never reached provider",
+    );
+    const task = records.find(
+      (r) => r.event === "started" && r.task.startsWith(edited + "/"),
+    ).task;
+    release(task + "/answer");
+    release(task);
+    await cards.filter({ hasText: "LAST[" + task + "]" }).waitFor();
+    await stop.waitFor({ state: "hidden" });
+    assert.equal(await cards.count(), 1);
+    await page.getByRole("button", { name: "نسخهٔ قدیمی‌تر" }).click();
+    await until(
+      async () => (await cards.count()) === 2,
+      "archived replies missing",
+    );
+    assert.equal(await modeSwitch.count(), 0);
     // Change only this disposable test account to exercise the real admin report.
     django(`from django.contrib.auth.models import User
 User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=True)`);
@@ -886,7 +977,11 @@ User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=T
       await browser?.close();
     } finally {
       provider.stdin.end();
-      if (seeded) django(cleanup);
+      try {
+        if (seeded) django(cleanup);
+      } finally {
+        if (savedComparison !== undefined) setComparison(savedComparison);
+      }
     }
   }
 }

@@ -340,6 +340,7 @@ class DiscoveryTests(TestCase):
         model.input_price_per_million_rial = model.output_price_per_million_rial = 0
         model.enabled = True
         model.save()
+        self.user.account.allowed_models.add(model)
         wire = []
 
         def handle(req):
@@ -532,6 +533,7 @@ class DiscoveryTests(TestCase):
         model.input_price_per_million_rial = model.output_price_per_million_rial = 0
         model.enabled = True
         model.save()
+        self.user.account.allowed_models.add(model)
         with upstream(lambda _: self.fail("attempted text generation")):
             response = self.client.post(
                 f"/api/conversations/{self.chat.pk}/",

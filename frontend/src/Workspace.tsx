@@ -26,7 +26,13 @@ import { ManageConversation, Sidebar } from "./Sidebar";
 import { ThemeToggle } from "./ThemeToggle";
 import { Thread, Welcome, Suggestions } from "./Thread";
 import { applyCredit } from "./credit";
-import { available, readPreferences, remember, type Mode } from "./preferences";
+import {
+  available,
+  reconcileSelection,
+  readPreferences,
+  remember,
+  type Mode,
+} from "./preferences";
 import { Brand } from "./Brand";
 import { downloadChat } from "./exportChat";
 import type { User, Model, Conversation, Detail } from "./types";
@@ -92,20 +98,6 @@ export function Workspace({
     return () => controller.abort();
   }, []);
   useEffect(() => {
-    const controller = new AbortController();
-    setModelsLoading(true);
-    setModelError("");
-    api<Model[]>("models/?catalog=1", "GET", undefined, controller.signal)
-      .then(setModels)
-      .catch((e) => {
-        if (!controller.signal.aborted) setModelError(e.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setModelsLoading(false);
-      });
-    return () => controller.abort();
-  }, [retryModels]);
-  useEffect(() => {
     if (!mobile) setDrawer(false);
   }, [mobile]);
   useEffect(() => {
@@ -136,7 +128,10 @@ export function Workspace({
   }, []);
   useEffect(() => {
     const refresh = () => {
-      if (!document.hidden) void refreshUsage();
+      if (!document.hidden) {
+        void refreshUsage();
+        setRetryModels((v) => v + 1);
+      }
     };
     window.addEventListener("focus", refresh);
     const timer = window.setInterval(refresh, 30000);
@@ -154,8 +149,34 @@ export function Workspace({
         ...p,
         recent: [...new Set([...ids, ...p.recent])].slice(0, 6),
       })),
+    () => setRetryModels((v) => v + 1),
   );
-  const { activeId, chat, messages } = chats;
+  const { activeId, chat, messages, reconcileModels } = chats;
+  useEffect(() => {
+    const controller = new AbortController();
+    setModelError("");
+    api<Model[]>("models/?catalog=1", "GET", undefined, controller.signal)
+      .then((catalog) => {
+        if (controller.signal.aborted) return;
+        const allowed = new Set(catalog.filter(available).map((m) => m.id));
+        reconcileModels(allowed);
+        setPrefs((p) => ({
+          ...p,
+          chat: reconcileSelection(p.chat, allowed) ?? [],
+          compare: reconcileSelection(p.compare, allowed, 2) ?? [],
+          recent: reconcileSelection(p.recent, allowed) ?? [],
+        }));
+        setModels(catalog);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setModelError(e.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setModelsLoading(false);
+      });
+    return () => controller.abort();
+  }, [retryModels, reconcileModels]);
+
   const chatError = chat.readError || chat.error;
   const active = chat.detail ?? history.items.find((c) => c.id === activeId);
   const processing = chats.busy(activeId);
@@ -167,10 +188,11 @@ export function Workspace({
     }
     return ids;
   }, [chat.detail?.messages]);
-  const mode = comparisonEnabled
+  const usable = models.filter(available);
+  const canCompare = comparisonEnabled && usable.length >= 2;
+  const mode = canCompare
     ? (chat.mode ?? (previousModels.length > 1 ? "compare" : "chat"))
     : "chat";
-  const usable = models.filter(available);
   function choices(target: Mode) {
     const local = target === "chat" ? chat.single : chat.selection;
     if (local)
@@ -362,8 +384,8 @@ export function Workspace({
         ) : (
           <>
             <div className="chat-stage">
-              {emptyStage && <Welcome comparisonEnabled={comparisonEnabled} />}
-              {comparisonEnabled && (
+              {emptyStage && <Welcome comparisonEnabled={canCompare} />}
+              {canCompare && (
                 <div
                   className="mode-switch"
                   role="group"
@@ -402,6 +424,7 @@ export function Workspace({
                     <MessageList
                       actions={{
                         comparisonEnabled,
+                        canUseModel: (id) => usable.some((m) => m.id === id),
                         stopModel: async (request, model) => {
                           await api(
                             `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,

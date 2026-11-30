@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   historyGroups,
   readPreferences,
+  reconcileSelection,
   remember,
 } from "../src/preferences.ts";
 test("pins appear once, ahead of local calendar day groups", () => {
@@ -61,4 +62,14 @@ test("legacy multi-model preferences leave only one candidate for the single-mod
   } finally {
     delete globalThis.localStorage;
   }
+});
+
+test("revoked selections fall back while intentional empty and permitted choices survive", () => {
+  const allowed = new Set([7, 9]);
+  assert.equal(reconcileSelection([1], allowed), undefined);
+  assert.deepEqual(reconcileSelection([9, 2, 7], allowed), [9, 7]);
+  assert.deepEqual(reconcileSelection([9, 2], allowed, 2), [9, 7]);
+  assert.deepEqual(reconcileSelection([9], allowed, 2), [9]);
+  assert.deepEqual(reconcileSelection([], allowed), []);
+  assert.equal(reconcileSelection([9], new Set()), undefined);
 });

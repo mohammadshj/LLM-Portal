@@ -1,5 +1,9 @@
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.widgets import FilteredSelectMultiple
+from django.db import transaction
+from django.template.response import TemplateResponse
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 from django.contrib.auth.models import User
@@ -27,7 +31,28 @@ from .discovery_http import DiscoveryError, ERRORS
 from .models import Account, LanguageModel, Message, ModelConnection, SystemSettings
 
 
+def model_selection_field():
+    return forms.ModelMultipleChoiceField(
+        label="مدل‌های مجاز",
+        queryset=LanguageModel.objects.order_by("name", "pk"),
+        required=False,
+        widget=FilteredSelectMultiple("مدل‌ها", False),
+        help_text="انتخاب خالی یعنی بدون مجوز. مدیر کل به همهٔ مدل‌های فعال دسترسی دارد.",
+    )
+
+
 class PortalUserFields(forms.Form):
+    allowed_models = model_selection_field()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        models = (
+            self.instance.account.allowed_models.all()
+            if self.instance.pk
+            else LanguageModel.objects.filter(default_for_new_accounts=True)
+        )
+        self.initial["allowed_models"] = models.values_list("pk", flat=True)
+
     role = forms.ChoiceField(
         label="نقش",
         choices=[("user", "User — کاربر"), ("admin", "Admin — مدیر")],
@@ -76,6 +101,77 @@ class BalanceFilter(admin.SimpleListFilter):
         )
 
 
+class ModelAccessFilter(admin.SimpleListFilter):
+    title = "دسترسی به مدل فعال"
+    parameter_name = "accessible_model"
+
+    def lookups(self, request, model_admin):
+        return (
+            LanguageModel.objects.filter(enabled=True)
+            .order_by("name", "pk")
+            .values_list("pk", "name")
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() is None:
+            return queryset
+        if self.value() not in {str(pk) for pk, _ in self.lookup_choices}:
+            return queryset.none()
+        return queryset.filter(
+            Q(is_superuser=True) | Q(account__allowed_models=self.value())
+        ).distinct()
+
+
+class BulkModelAccessForm(forms.Form):
+    operation = forms.ChoiceField(
+        label="عملیات",
+        choices=[
+            ("add", "افزودن مدل‌های انتخاب‌شده"),
+            ("remove", "حذف مدل‌های انتخاب‌شده"),
+            ("set", "جایگزینی کل فهرست"),
+        ],
+    )
+    allowed_models = model_selection_field()
+
+
+@admin.action(
+    permissions=["change"], description="تغییر دسترسی مدل‌های کاربران انتخاب‌شده"
+)
+def manage_model_access(modeladmin, request, queryset):
+    form = BulkModelAccessForm(
+        request.POST if "confirm_access" in request.POST else None
+    )
+    if form.is_valid():
+        models = list(form.cleaned_data["allowed_models"])
+        operation = form.cleaned_data["operation"]
+        with transaction.atomic():
+            accounts = (
+                Account.objects.select_for_update()
+                .filter(user__in=queryset)
+                .order_by("pk")
+            )
+            for account in accounts:
+                if operation == "add":
+                    account.allowed_models.add(*models)
+                elif operation == "remove":
+                    account.allowed_models.remove(*models)
+                else:
+                    account.allowed_models.set(models)
+        modeladmin.message_user(request, "دسترسی کاربران به‌روزرسانی شد.")
+        return None
+    return TemplateResponse(
+        request,
+        "admin/portal/manage_model_access.html",
+        {
+            **modeladmin.admin_site.each_context(request),
+            "title": "تغییر دسترسی کاربران به مدل‌ها",
+            "form": form,
+            "ids": queryset.values_list("pk", flat=True),
+            "selection": ACTION_CHECKBOX_NAME,
+        },
+    )
+
+
 admin.site.unregister(User)
 
 
@@ -91,6 +187,7 @@ class PortalUserAdmin(UserAdmin):
                 "fields": (
                     "role",
                     "is_active",
+                    "allowed_models",
                     "initial_credit",
                     "credit_reason",
                 )
@@ -106,6 +203,7 @@ class PortalUserAdmin(UserAdmin):
                 "fields": (
                     "role",
                     "is_active",
+                    "allowed_models",
                     "consumed_tokens",
                     "credit_details",
                     "credit_history",
@@ -115,7 +213,7 @@ class PortalUserAdmin(UserAdmin):
         ),
         UserAdmin.fieldsets[3],
     )
-    actions = [manage_credit]
+    actions = (manage_credit, manage_model_access)
     readonly_fields = (
         "credit_details",
         "credit_history",
@@ -130,9 +228,10 @@ class PortalUserAdmin(UserAdmin):
         "role_label",
         "is_active",
         "credit_details",
+        "model_access_label",
         "last_use",
     )
-    list_filter = ("is_active", BalanceFilter)
+    list_filter = ("is_active", ModelAccessFilter, BalanceFilter)
     filter_horizontal = ()
 
     def get_queryset(self, request):
@@ -140,11 +239,21 @@ class PortalUserAdmin(UserAdmin):
             super()
             .get_queryset(request)
             .select_related("account")
+            .prefetch_related("account__allowed_models")
             .annotate(
                 last_usage=Max(
                     "credit_entries__created_at", filter=Q(credit_entries__kind="usage")
                 )
             )
+        )
+
+    @admin.display(description="مدل‌های مجاز")
+    def model_access_label(self, obj):
+        if obj.is_superuser:
+            return "همهٔ مدل‌های فعال"
+        return (
+            "، ".join(m.name for m in obj.account.allowed_models.all() if m.enabled)
+            or "بدون دسترسی"
         )
 
     @admin.display(description="آخرین مصرف")
@@ -209,7 +318,8 @@ class PortalUserAdmin(UserAdmin):
         # The admin change form is atomic. Serialize edits with admission and settlement.
         if change:
             Account.objects.select_for_update().get(user_id=obj.pk)
-        obj.is_staff = obj.is_superuser = form.cleaned_data["role"] == "admin"
+        if not change or "role" in form.changed_data:
+            obj.is_staff = obj.is_superuser = form.cleaned_data["role"] == "admin"
         if not change and form.cleaned_data.get("initial_credit") is not None:
             obj.initial_credit_grant = (
                 billing.rial(form.cleaned_data["initial_credit"]),
@@ -217,6 +327,8 @@ class PortalUserAdmin(UserAdmin):
                 request.user,
             )
         super().save_model(request, obj, form, change)
+        if not change or "allowed_models" in form.changed_data:
+            obj.account.allowed_models.set(form.cleaned_data["allowed_models"])
         if change and not obj.is_active and "is_active" in form.changed_data:
             Message.objects.filter(
                 conversation__user=obj, role="user", status="running"
@@ -309,9 +421,11 @@ class LanguageModelAdmin(CatalogAdmin):
         "connection",
         "model_id",
         "enabled",
+        "default_for_new_accounts",
         "prices",
         "model_stats",
     ]
+    list_editable = ("default_for_new_accounts",)
     list_filter = ["provider", "connection", "enabled", "auto_thinking"]
     search_fields = ["name", "model_id"]
     autocomplete_fields = ["connection"]
@@ -375,6 +489,7 @@ class LanguageModelAdmin(CatalogAdmin):
                     "model_id",
                     "identity_summary",
                     "enabled",
+                    "default_for_new_accounts",
                 ]
             },
         ),

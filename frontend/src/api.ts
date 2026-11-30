@@ -1,3 +1,5 @@
+export class ModelAccessError extends Error {}
+
 async function fetchPortal(path: string, init?: RequestInit) {
   try {
     return await fetch(path, init);
@@ -35,10 +37,17 @@ export async function request(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403)
+    if (response.status === 401 || response.status === 403) {
+      const data = await response.json().catch(() => null);
+      if (
+        data?.code === "model_access_denied" &&
+        typeof data.detail === "string"
+      )
+        throw new ModelAccessError(data.detail);
       throw new Error(
         "دسترسی به این بخش ممکن نیست. اگر نشست شما پایان یافته است، صفحه را تازه کنید و دوباره وارد شوید.",
       );
+    }
     if (response.status >= 500 && response.status !== 504)
       throw new Error("سامانه موقتاً در دسترس نیست. دوباره تلاش کنید.");
     if (response.status === 504)

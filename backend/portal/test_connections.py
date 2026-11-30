@@ -62,6 +62,7 @@ class ConnectionTests(TestCase):
             connection=self.b,
         )
         self.user = get_user_model().objects.create_user("routing")
+        self.user.account.allowed_models.add(self.model_a, self.model_b)
         self.chat = Conversation.objects.create(user=self.user, title="routing")
         self.api = APIClient()
         self.api.force_authenticate(self.user)
@@ -220,6 +221,7 @@ class ConnectionTests(TestCase):
             model_id="other-id",
             connection=self.a,
         )
+        self.user.account.allowed_models.add(extra)
         seen = []
 
         def handler(request):

@@ -50,6 +50,7 @@ for model in ("fast", "slow", "failure"):
         thinking_levels=["off","low","high","max"] if model=="fast" else (["brief","deep"] if model=="failure" else ["low","high","max"]),
         thinking_budgets={"brief":64,"deep":256} if model=="failure" else {},
         thinking_default="brief" if model=="failure" else "max", reasoning_policy="store")
+owner.account.allowed_models.set(conn.models.all())
 `;
 const checkAccounting = `
 from portal.models import Account, Message
@@ -170,6 +171,7 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
     });
     page.setDefaultTimeout(timeout);
     const errors = [];
+    let expectedDenialUrl;
     const estimates = [];
     page.on("request", (req) => {
       if (req.url().includes("/estimate/")) estimates.push(req.url());
@@ -179,7 +181,8 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
         m.type() === "error" &&
         !(
           m.text().includes("403 (Forbidden)") &&
-          new URL(m.location().url || base).pathname === "/api/auth/me/"
+          (new URL(m.location().url || base).pathname === "/api/auth/me/" ||
+            m.location().url === expectedDenialUrl)
         )
       )
         errors.push(m.text());
@@ -639,6 +642,42 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
       await page.evaluate(() => navigator.clipboard.readText()),
       "def hello(): return 1",
     );
+    const copyAnswer = rich.locator(".response-actions").getByTitle("کپی پاسخ");
+    const original = django(
+      `
+from portal.models import Message
+print(json.dumps(Message.objects.get(conversation__user__username=params["user"], conversation__title=params["title"], model__model_id="fast").content))`,
+      { title: D },
+    )
+      .trim()
+      .split("\n")
+      .at(-1);
+    await copyAnswer.click();
+    await rich.locator(".copy-action").getByText("کپی شد").waitFor();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      JSON.parse(original),
+    );
+    const viewport = page.viewportSize();
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const dir of ["ltr", "rtl"]) {
+        await page.evaluate((d) => (document.documentElement.dir = d), dir);
+        const copy = await copyAnswer.boundingBox();
+        const cost = await rich.locator(".response-cost").boundingBox();
+        assert.ok(
+          copy && cost && copy.x < cost.x,
+          `response actions at ${width}px ${dir}`,
+        );
+      }
+    }
+    await page.setViewportSize(viewport);
+    const down = rich.getByRole("button", { name: "مفید نبود", exact: true });
+    await down.click();
+    await until(
+      async () => (await down.getAttribute("aria-pressed")) === "true",
+      "dislike was not saved",
+    );
     await rich.getByRole("button", { name: "مفید بود", exact: true }).click();
     await until(
       async () =>
@@ -767,6 +806,8 @@ with override_settings(DISCOVERY_LOCAL_ORIGINS={conn.base_url.removesuffix("/v1"
     assert sync_models(conn.pk)["added"] == 5
 assert conn.models.filter(auto_thinking=True, enabled=True).count() == 0
 conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_million_rial=0,output_price_per_million_rial=0)
+from portal.models import Account
+Account.objects.get(user__username=params["user"]).allowed_models.set(conn.models.all())
 `);
     await page.reload();
     await page
@@ -936,6 +977,65 @@ conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_milli
       "archived replies missing",
     );
     assert.equal(await modeSwitch.count(), 0);
+    function setGrants(ids) {
+      django(
+        `
+from portal.models import Account, LanguageModel
+account = Account.objects.get(user__username=params["user"])
+account.allowed_models.set(LanguageModel.objects.filter(connection__name=params["user"],model_id__in=params["models"]))`,
+        { models: ids },
+      );
+    }
+    async function refreshCatalog() {
+      const updated = page.waitForResponse((r) =>
+        r.url().includes("/api/models/?catalog=1"),
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await updated;
+    }
+    setGrants(["slow"]);
+    await refreshCatalog();
+    await page
+      .locator(".chips .chip")
+      .filter({ hasText: user + " slow" })
+      .waitFor();
+    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
+    assert.equal(await page.getByRole("radio").count(), 1);
+    assert.equal(await page.getByRole("radio").isChecked(), true);
+    await page.getByRole("button", { name: "انجام شد" }).click();
+    // Revoke server-side while the open picker still has its last catalog.
+    setGrants([]);
+    await page.locator("#prompt").fill("بدون مجوز");
+    const callsBeforeDenial = records.filter(
+      (r) => r.event === "started",
+    ).length;
+    const sent = page
+      .waitForRequest((r) => r.url().endsWith("/stream/"))
+      .then((r) => {
+        expectedDenialUrl = r.url();
+      });
+    const denied = page.waitForResponse((r) => r.url().endsWith("/stream/"));
+    await page.locator(".send").click();
+    await sent;
+    assert.equal((await denied).status(), 403);
+    await page
+      .getByRole("alert")
+      .getByText(/مدل مجاز دیگری انتخاب کنید/)
+      .waitFor();
+    assert.equal(
+      records.filter((r) => r.event === "started").length,
+      callsBeforeDenial,
+    );
+    await page.getByText(/به هیچ مدل فعالی دسترسی ندارید/).waitFor();
+    assert.equal(await page.locator("#prompt").inputValue(), "بدون مجوز");
+    assert.ok(await page.locator(".send").isDisabled());
+    await cards.first().getByTitle("عملیات پاسخ").click();
+    assert.ok(
+      await page.getByRole("button", { name: "تولید مجدد پاسخ" }).isDisabled(),
+    );
+    await page.keyboard.press("Escape");
+    await cards.first().getByTitle("کپی پاسخ").click();
+    await cards.first().locator(".copy-action").getByText("کپی شد").waitFor();
     // Change only this disposable test account to exercise the real admin report.
     django(`from django.contrib.auth.models import User
 User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=True)`);

@@ -48,6 +48,7 @@ class RevisionTests(TestCase):
             )
             for n in ("A", "B", "C")
         ]
+        self.owner.account.allowed_models.set(self.models)
         self.ids = [m.pk for m in self.models]
         self.calls = []
 
@@ -222,6 +223,7 @@ class ConcurrentEditTests(TransactionTestCase):
             model_id="demo",
             name="Demo",
         )
+        owner.account.allowed_models.add(model)
         original, jobs = reserve_turn(owner, chat, "original", [model.pk])
         finish_reply(jobs[0].reply.pk, "completed", "answer", usage=(10, 4))
         ready = Barrier(2)

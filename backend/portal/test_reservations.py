@@ -33,6 +33,7 @@ class ReservationTests(TransactionTestCase):
             model_id="m",
             max_output_tokens=100,
         )
+        self.user.account.allowed_models.add(self.model)
         self.chats = [
             Conversation.objects.create(user=self.user, title=str(i)) for i in range(2)
         ]

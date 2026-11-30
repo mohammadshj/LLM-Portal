@@ -38,6 +38,20 @@ export function available(m: Model) {
     m.output_price_per_million_rial != null
   );
 }
+// Keep an intentionally empty picker empty. A revoked selection falls back to defaults.
+export function reconcileSelection(
+  ids: number[] | undefined,
+  allowed: Set<number>,
+  minimum = 1,
+) {
+  if (!ids?.length) return ids;
+  const remaining = ids.filter((id) => allowed.has(id));
+  if (!remaining.length) return undefined;
+  if (ids.length >= minimum && remaining.length < minimum)
+    return [...new Set([...remaining, ...allowed])].slice(0, minimum);
+  return remaining;
+}
+
 export function historyGroups(rows: Conversation[], now = new Date()) {
   const day = (d: Date) =>
     Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;

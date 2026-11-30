@@ -5,15 +5,17 @@ import json
 import re
 from datetime import timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from . import connection_auth
-from .billing import calculate_cost
+from .billing import balance, calculate_cost, locked_account
 from .capabilities import connection_signature, runtime_model
 from .discovery_http import DiscoveryError, credential, read_json
+from .model_access import accessible_models
 from .models import LanguageModel
+from .permissions import is_portal_admin
 from .reasoning_contracts import WIRE
 
 PATHS = {
@@ -135,18 +137,26 @@ def extract(rows):
     return facts
 
 
-def advance(pk, plan, index, consent):
+def advance(operator, pk, plan, index, consent):
     """Claim one call per signed step before network I/O. Abandoned calls are never retried automatically."""
     if consent is not True:
         raise ValidationError("مجوز صریح مدیر لازم است.")
     digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
     now = timezone.now().timestamp()
     with transaction.atomic():
+        account = locked_account(operator.pk)
+        operator = account.user
+        if not is_portal_admin(operator):
+            raise PermissionDenied
         model = (
-            LanguageModel.objects.select_for_update(of=("self",))
-            .select_related("connection")
-            .get(pk=pk)
+            accessible_models(operator)
+            .select_for_update(of=("self",))
+            .filter(pk=pk)
+            .first()
         )
+        if model is None:
+            raise PermissionDenied("به این مدل دسترسی ندارید.")
+
         if (
             not model.connection
             or model.model_id != plan["model"]
@@ -214,6 +224,15 @@ def advance(pk, plan, index, consent):
             ),
             None,
         )
+        if not cached:
+            # Diagnostics have a fixed per-call cap and do not post chat transactions.
+            cost = refreshed["cost_rial"]
+            if cost is None:
+                raise ValidationError("برای آزمایش، ابتدا تعرفهٔ مدل را تعیین کنید.")
+            if cost // len(steps) > balance(account)["credit_available_rial"]:
+                raise ValidationError(
+                    "اعتبار آزاد برای اجرای این گام آزمایش کافی نیست."
+                )
         data["rows"].append(
             {
                 "wire": wire,

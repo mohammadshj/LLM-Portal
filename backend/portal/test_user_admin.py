@@ -110,6 +110,7 @@ class UserAdminTests(TestCase):
             provider="demo",
             model_id="demo",
         )
+        chat.user.account.allowed_models.add(model)
         self.assertEqual(
             portal.post(
                 f"/api/conversations/{chat.pk}/",
@@ -251,6 +252,7 @@ class UserAdminTests(TestCase):
             name="demo",
             model_id="d",
         )
+        user.account.allowed_models.add(model)
         change_credit(user.pk, "grant", 10000, "setup", "test")
         chat = Conversation.objects.create(user=user, title="retained")
         url = f"/api/conversations/{chat.pk}/"

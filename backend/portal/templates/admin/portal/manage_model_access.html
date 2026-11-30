@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrahead %}{{ block.super }}<script src="{% url 'admin:jsi18n' %}"></script>{{ form.media }}{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">{% endblock %}
+{% block content %}
+<p>{{ ids|length }} کاربر انتخاب شده است.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<input type="hidden" name="action" value="manage_model_access">
+{% for id in ids %}<input type="hidden" name="{{ selection }}" value="{{ id }}">{% endfor %}
+<button type="submit" name="confirm_access">ثبت تغییر دسترسی</button>
+</form>{% endblock %}

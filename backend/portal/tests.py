@@ -74,6 +74,7 @@ class PortalTests(TestCase):
             provider="demo",
             max_output_tokens=2048,
         )
+        self.user.account.allowed_models.add(self.a, self.b)
         self.conversation = Conversation.objects.create(user=self.user, title="test")
         self.url = f"/api/conversations/{self.conversation.pk}/"
 
@@ -188,7 +189,7 @@ class PortalTests(TestCase):
         self.assertEqual(self.send(content="  ").status_code, 400)
         self.a.enabled = False
         self.a.save()
-        self.assertEqual(self.send().status_code, 400)
+        self.assertEqual(self.send().status_code, 403)
 
     def test_partial_failure_preserves_success_and_usage(self):
         SystemSettings.objects.update_or_create(
@@ -283,6 +284,7 @@ class ConcurrentQuotaTests(TransactionTestCase):
             provider="demo",
             max_output_tokens=2048,
         )
+        user.account.allowed_models.add(model)
         conversation = Conversation.objects.create(user=user, title="parallel")
         start = Barrier(2)
 

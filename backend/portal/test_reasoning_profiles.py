@@ -242,6 +242,7 @@ class ProfileTests(TestCase):
             input_price_per_million_rial=0,
             output_price_per_million_rial=0,
         )
+        self.user.account.allowed_models.set(self.conn.models.all())
         ids = [self.model(r["id"]).pk for r in rows]
         settings = {
             str(k): v

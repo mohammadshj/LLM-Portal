@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from .branches import BranchState, RequestConflict, UNSPECIFIED
+from .model_access import require_models
 from .models import (
     Account,
     Conversation,
@@ -341,10 +342,14 @@ def reserve_turn(
         account = (
             Account.objects.get(user=user) if estimate else _locked_account(user.pk)
         )
-        if not get_user_model().objects.filter(pk=user.pk, is_active=True).exists():
+        user = (
+            get_user_model()
+            .objects.filter(pk=user.pk, is_active=True)
+            .only("id", "is_superuser")
+            .first()
+        )
+        if user is None:
             raise PermissionDenied("این حساب غیرفعال است.")
-        if not estimate and _expire_locked(user.pk, timezone.now()):
-            account.refresh_from_db()
         chats = (
             Conversation.objects.all()
             if estimate
@@ -361,8 +366,6 @@ def reserve_turn(
             raise RequestConflict(
                 "این درخواست قبلاً ثبت شده است. تاریخچه را بررسی کنید."
             )
-        if chat and chat.messages.filter(role="user", status="running").exists():
-            raise RequestConflict("در این گفتگو درخواستی در حال پردازش است.")
         branch = BranchState(chat) if chat else None
         if branch:
             branch.check_leaf(expected_leaf)
@@ -406,17 +409,15 @@ def reserve_turn(
             )
         if not 1 <= len(model_ids) <= 3 or len(set(model_ids)) != len(model_ids):
             raise ValidationError("یک تا سه مدل متفاوت انتخاب کنید.")
+        models = require_models(user, model_ids)
         if len(model_ids) > 1 and not SystemSettings.comparison_enabled():
             raise ValidationError(
                 "مقایسهٔ مدل‌ها غیرفعال است. برای این پیام یک مدل انتخاب کنید."
             )
-        models = list(
-            LanguageModel.objects.filter(pk__in=model_ids, enabled=True)
-            .select_related("connection")
-            .order_by("id")
-        )
-        if len(models) != len(model_ids):
-            raise ValidationError("یکی از مدل‌ها موجود یا فعال نیست.")
+        if not estimate and _expire_locked(user.pk, timezone.now()):
+            account.refresh_from_db()
+        if chat and chat.messages.filter(role="user", status="running").exists():
+            raise RequestConflict("در این گفتگو درخواستی در حال پردازش است.")
         plans = _admission_plan(chat, models, content, thinking, reasoning, history_ids)
         available = billing.balance(account)["credit_available_rial"]
         try:

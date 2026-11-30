@@ -10,7 +10,7 @@ from unittest.mock import patch
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
@@ -82,6 +82,9 @@ class UniversalTests(TestCase):
             output_price_per_million_rial=1000000,
         )
         self.user = get_user_model().objects.create_user("member")
+        self.user.account.allowed_models.add(self.model)
+        self.operator = get_user_model().objects.create_superuser("probe-operator")
+        change_credit(self.operator.pk, "grant", 10000, "probe", "test")
 
     def test_multi_provider_gateway_identity_override_and_reset(self):
         inventory = {
@@ -318,6 +321,19 @@ class UniversalTests(TestCase):
         with self.assertRaises(ValidationError):
             profile.payload({"effort": "x"})
 
+    def test_probe_checks_operator_access_and_credit_before_live_call(self):
+        plan = plan_for(self.model, ["native_effort"], ["low"], 32, 128)
+        unfunded = get_user_model().objects.create_superuser("unfunded")
+        with patch("portal.probing.observe") as provider:
+            with self.assertRaises(PermissionDenied):
+                advance(self.user, self.model.pk, plan, 0, True)
+            with self.assertRaises(ValidationError):
+                advance(unfunded, self.model.pk, plan, 0, True)
+            LanguageModel.objects.filter(pk=self.model.pk).update(enabled=False)
+            with self.assertRaises(PermissionDenied):
+                advance(self.operator, self.model.pk, plan, 0, True)
+            provider.assert_not_called()
+
     def test_probe_acceptance_negative_control_and_cache(self):
         plan = plan_for(
             self.model, ["router_effort", "native_effort"], ["low"], 64, 320
@@ -333,10 +349,10 @@ class UniversalTests(TestCase):
             ],
         ) as http:
             with self.assertRaises(ValidationError):
-                advance(self.model.pk, plan, 0, False)
+                advance(self.operator, self.model.pk, plan, 0, False)
             for i in range(5):
-                data = advance(self.model.pk, plan, i, True)
-            self.assertEqual(advance(self.model.pk, plan, 0, True), data)
+                data = advance(self.operator, self.model.pk, plan, i, True)
+            self.assertEqual(advance(self.operator, self.model.pk, plan, 0, True), data)
             self.assertEqual(http.call_count, 5)
             payloads = [c.kwargs["payload"] for c in http.call_args_list]
             self.assertNotIn("reasoning", payloads[0])
@@ -368,9 +384,9 @@ class UniversalTests(TestCase):
             side_effect=[ANSWER, DiscoveryError("http", 400), ANSWER, ANSWER],
         ) as http:
             for i in range(3):
-                advance(self.model.pk, first, i, True)
+                advance(self.operator, self.model.pk, first, i, True)
             for i in range(4):
-                result = advance(self.model.pk, later, i, True)
+                result = advance(self.operator, self.model.pk, later, i, True)
             self.assertEqual(result["facts"]["efforts"], ["low", "high"])
             self.assertEqual(http.call_count, 4)
             self.assertTrue(all(row["cached"] for row in result["rows"][:3]))
@@ -379,7 +395,7 @@ class UniversalTests(TestCase):
         plan = plan_for(self.model, ["native_effort"], ["low"], 32, 128)
         with patch("portal.probing.read_json", return_value=ANSWER):
             for i in range(3):
-                data = advance(self.model.pk, plan, i, True)
+                data = advance(self.operator, self.model.pk, plan, i, True)
         self.assertNotIn("efforts", data["facts"])
         for error in (
             DiscoveryError("rate_limit", 429),
@@ -390,8 +406,8 @@ class UniversalTests(TestCase):
         ):
             LanguageModel.objects.filter(pk=self.model.pk).update(probe_data={})
             with patch("portal.probing.read_json", side_effect=error) as http:
-                data = advance(self.model.pk, plan, 0, True)
-                advance(self.model.pk, plan, 1, True)
+                data = advance(self.operator, self.model.pk, plan, 0, True)
+                advance(self.operator, self.model.pk, plan, 1, True)
                 self.assertTrue(data["finished"])
                 self.assertEqual(data["facts"], {})
                 self.assertEqual(http.call_count, 1)
@@ -426,7 +442,7 @@ class UniversalTests(TestCase):
         url = f"/admin/portal/languagemodel/{self.model.pk}/verify-reasoning/"
         self.client.force_login(self.user)
         self.assertNotEqual(self.client.get(url).status_code, 200)
-        admin = get_user_model().objects.create_superuser("operator")
+        admin = self.operator
         browser = Client(enforce_csrf_checks=True)
         browser.force_login(admin)
         browser.get(url)
@@ -451,11 +467,12 @@ class UniversalTests(TestCase):
         with override_settings(DISCOVERY_LOCAL_ORIGINS=set()):
             plan = plan_for(self.model, ["native_effort"], ["low"], 64, 256)
             self.assertEqual(
-                advance(self.model.pk, plan, 0, True)["rows"][0]["code"], "destination"
+                advance(self.operator, self.model.pk, plan, 0, True)["rows"][0]["code"],
+                "destination",
             )
 
     def test_reset_requires_confirmation_keeps_operational_settings(self):
-        admin = get_user_model().objects.create_superuser("operator")
+        admin = self.operator
         self.client.force_login(admin)
         self.model.auto_thinking = False
         self.model.canonical_provider, self.model.canonical_model = "manual", "m"
@@ -544,8 +561,14 @@ class ConcurrentProbeTests(TransactionTestCase):
             name="parallel", base_url="https://test.example", api_key_env=""
         )
         model = LanguageModel.objects.create(
-            name="model", model_id="m", connection=conn, provider="openai"
+            name="model",
+            model_id="m",
+            connection=conn,
+            provider="openai",
+            input_price_per_million_rial=0,
+            output_price_per_million_rial=0,
         )
+        operator = get_user_model().objects.create_superuser("tester")
         plan = plan_for(model, ["native_effort"], ["new"], 32, 128)
         started, release = Event(), Event()
 
@@ -556,7 +579,7 @@ class ConcurrentProbeTests(TransactionTestCase):
 
         def worker():
             try:
-                return advance(model.pk, plan, 0, True)
+                return advance(operator, model.pk, plan, 0, True)
             finally:
                 connections.close_all()
 
@@ -568,9 +591,9 @@ class ConcurrentProbeTests(TransactionTestCase):
             try:
                 self.assertTrue(started.wait(10))
                 with self.assertRaises(ValidationError):
-                    advance(model.pk, plan, 0, True)
+                    advance(operator, model.pk, plan, 0, True)
             finally:
                 release.set()
             first.result(timeout=10)
-            self.assertEqual(len(advance(model.pk, plan, 0, True)["rows"]), 1)
+            self.assertEqual(len(advance(operator, model.pk, plan, 0, True)["rows"]), 1)
             self.assertEqual(http.call_count, 1)

@@ -231,7 +231,7 @@ const ResponseCard = memo(function ResponseCard({
           <ResponseBody m={m} />
         </div>
       </div>
-      <footer>
+      <footer dir="rtl">
         {question?.request_id &&
           m.model_id &&
           (m.id > 0 || m.started) &&
@@ -254,35 +254,48 @@ const ResponseCard = memo(function ResponseCard({
               <Square />
             </button>
           )}
-        {m.content && <CopyButton text={m.content} label="کپی پاسخ" />}
         <ResponseCost m={m} />
-        {m.id > 0 && m.status !== "running" && (
-          <div className="response-actions">
-            {(["up", "down"] as const).map((value) => (
+        <div className="response-actions">
+          {m.content && <CopyButton text={m.content} label="کپی پاسخ" />}
+          {m.id > 0 && m.status !== "running" && (
+            <>
+              {(["up", "down"] as const).map((value) => (
+                <button
+                  key={value}
+                  className="icon"
+                  disabled={feedbackBusy}
+                  onClick={() => vote(value)}
+                  title={value === "up" ? "مفید بود" : "مفید نبود"}
+                  aria-label={value === "up" ? "مفید بود" : "مفید نبود"}
+                  aria-pressed={m.feedback === value}
+                >
+                  {value === "up" ? <ThumbsUp /> : <ThumbsDown />}
+                </button>
+              ))}
+              {question && m.model_id && (
+                <button
+                  className="icon"
+                  title="عملیات پاسخ"
+                  aria-label="عملیات پاسخ"
+                  onClick={() => setOptions(true)}
+                >
+                  <Ellipsis />
+                </button>
+              )}
+            </>
+          )}
+          {retry &&
+            question &&
+            (m.status === "failed" || m.status === "cancelled") && (
               <button
-                key={value}
-                className="icon"
-                disabled={feedbackBusy}
-                onClick={() => vote(value)}
-                title={value === "up" ? "مفید بود" : "مفید نبود"}
-                aria-label={value === "up" ? "مفید بود" : "مفید نبود"}
-                aria-pressed={m.feedback === value}
+                className="retry"
+                onClick={() => retry(question.content, m.model_id)}
               >
-                {value === "up" ? <ThumbsUp /> : <ThumbsDown />}
-              </button>
-            ))}
-            {question && m.model_id && (
-              <button
-                className="icon"
-                title="عملیات پاسخ"
-                aria-label="عملیات پاسخ"
-                onClick={() => setOptions(true)}
-              >
-                <Ellipsis />
+                <RotateCcw />
+                آماده‌سازی ارسال مجدد
               </button>
             )}
-          </div>
-        )}
+        </div>
         {feedbackError && <small role="alert">{feedbackError}</small>}
         {options && question && (
           <Dialog title="عملیات پاسخ" onClose={() => setOptions(false)}>
@@ -292,7 +305,7 @@ const ResponseCard = memo(function ResponseCard({
                 دارد.
               </p>
               <button
-                disabled={actions.locked}
+                disabled={actions.locked || !actions.canUseModel(m.model_id)}
                 onClick={() => {
                   setOptions(false);
                   actions.save({
@@ -310,17 +323,6 @@ const ResponseCard = memo(function ResponseCard({
             </div>
           </Dialog>
         )}
-        {retry &&
-          question &&
-          (m.status === "failed" || m.status === "cancelled") && (
-            <button
-              className="retry"
-              onClick={() => retry(question.content, m.model_id)}
-            >
-              <RotateCcw />
-              آماده‌سازی ارسال مجدد
-            </button>
-          )}
       </footer>
       {expanded && (
         <Dialog

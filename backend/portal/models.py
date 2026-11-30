@@ -16,6 +16,12 @@ from .validators import validate_connection_url, validate_key_env
 
 class Account(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    allowed_models = models.ManyToManyField(
+        "LanguageModel",
+        blank=True,
+        related_name="allowed_accounts",
+        verbose_name="مدل‌های مجاز",
+    )
     credit_limit_rial = models.PositiveBigIntegerField(default=0, editable=False)
     credit_used_rial = models.PositiveBigIntegerField(default=0, editable=False)
     credit_reserved_rial = models.PositiveBigIntegerField(default=0, editable=False)
@@ -46,6 +52,14 @@ def create_user_account(sender, instance, created, raw, using, **kwargs):
 
         initialize_account(
             instance.pk, using, getattr(instance, "initial_credit_grant", None)
+        )
+
+
+@receiver(post_save, sender=Account)
+def grant_default_models(sender, instance, created, raw, using, **kwargs):
+    if created and not raw:
+        instance.allowed_models.set(
+            LanguageModel.objects.using(using).filter(default_for_new_accounts=True)
         )
 
 
@@ -146,6 +160,9 @@ class LanguageModel(models.Model):
     context_window = models.PositiveIntegerField(default=8192)
     max_output_tokens = models.PositiveIntegerField(default=512)
     enabled = models.BooleanField(default=True)
+    default_for_new_accounts = models.BooleanField(
+        default=False, verbose_name="مدل پیش‌فرض کاربران جدید"
+    )
 
     adaptive_min_output = models.PositiveIntegerField(
         null=True,

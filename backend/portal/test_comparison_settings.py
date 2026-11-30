@@ -32,6 +32,7 @@ class ComparisonSettingsTests(TestCase):
             ).pk
             for i in range(4)
         ]
+        self.user.account.allowed_models.set(self.ids)
         change_credit(self.user.pk, "grant", 100000, "fixture", "test")
 
     def post(self, ids=None, path="", **fields):

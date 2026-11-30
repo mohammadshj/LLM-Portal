@@ -46,6 +46,7 @@ class BillingTests(TestCase):
             )
             for n, i, o in [("A", 1500000, 12000000), ("B", 400000, 1600000)]
         ]
+        self.owner.account.allowed_models.set(self.models)
         self.ids = [m.pk for m in self.models]
         self.client = APIClient()
         self.client.force_authenticate(self.owner)

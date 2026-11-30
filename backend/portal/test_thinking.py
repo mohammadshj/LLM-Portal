@@ -48,6 +48,7 @@ class ThinkingTests(TestCase):
             thinking_default="max",
             reasoning_policy="preserve",
         )
+        self.user.account.allowed_models.add(self.model)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
         self.url = f"/api/conversations/{self.chat.pk}/"
@@ -219,6 +220,7 @@ class ThinkingTests(TestCase):
         # A pre-discovery alias may share an upstream ID but keeps its own history.
         self.model.legacy_alias = True
         self.model.save()
+        self.user.account.allowed_models.add(self.model)
         _, jobs = reserve_turn(self.user, self.chat, "q", [self.model.pk])
         self.assertEqual(jobs[0].messages, [{"role": "user", "content": "q"}])
 

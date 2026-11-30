@@ -1,0 +1,1907 @@
+From a6c10e86f5d6e40bbd91e20fbb5f4879120c7fe3 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 18:10:20 +0330
+Subject: [PATCH] Manage per-account model access and group response copy with
+ feedback
+
+---
+ README.md                                     |   3 +
+ backend/portal/admin.py                       | 121 +++++++++-
+ .../portal/migrations/0020_model_access.py    |  35 +++
+ backend/portal/model_access.py                |  24 ++
+ backend/portal/models.py                      |  17 ++
+ backend/portal/probe_admin.py                 |   4 +-
+ backend/portal/probing.py                     |  31 ++-
+ backend/portal/services.py                    |  25 +-
+ .../admin/portal/manage_model_access.html     |  11 +
+ backend/portal/test_billing.py                |   1 +
+ backend/portal/test_branches.py               |   2 +
+ backend/portal/test_comparison_settings.py    |   1 +
+ backend/portal/test_connections.py            |   2 +
+ backend/portal/test_discovery.py              |   2 +
+ backend/portal/test_model_access.py           | 227 ++++++++++++++++++
+ backend/portal/test_reasoning_profiles.py     |   1 +
+ backend/portal/test_reservations.py           |   1 +
+ backend/portal/test_stream_http.py            |   2 +
+ backend/portal/test_thinking.py               |   2 +
+ backend/portal/test_universal_discovery.py    |  55 +++--
+ backend/portal/test_user_admin.py             |   2 +
+ backend/portal/tests.py                       |   4 +-
+ backend/portal/views.py                       |  26 +-
+ docs/architecture.md                          |  19 +-
+ docs/discovery.md                             |   2 +-
+ docs/validation.md                            |   6 +
+ frontend/src/ChatComposer.tsx                 |   2 +-
+ frontend/src/MessageList.tsx                  |  76 +++---
+ frontend/src/UserTurn.tsx                     |  11 +-
+ frontend/src/Workspace.tsx                    |  65 +++--
+ frontend/src/api.ts                           |  11 +-
+ frontend/src/preferences.ts                   |  14 ++
+ frontend/src/style.css                        |  17 +-
+ frontend/src/useChats.ts                      |  24 +-
+ frontend/tests/workspace.test.mjs             |  11 +
+ tests/browser/gated_provider.py               |   2 +-
+ tests/browser/streaming.cjs                   | 102 +++++++-
+ 37 files changed, 839 insertions(+), 122 deletions(-)
+ create mode 100644 backend/portal/migrations/0020_model_access.py
+ create mode 100644 backend/portal/model_access.py
+ create mode 100644 backend/portal/templates/admin/portal/manage_model_access.html
+ create mode 100644 backend/portal/test_model_access.py
+
+diff --git a/README.md b/README.md
+index 101db07..d45aece 100644
+--- a/README.md
++++ b/README.md
+@@ -31,6 +31,9 @@ curl --fail http://127.0.0.1:8080/api/health/
+ 
+ دستور اختیاری `seed_demo` دو مدل رایگان برای آزمایش آفلاین می‌سازد. در `http://127.0.0.1:8080/` با حساب ساخته‌شده وارد شوید، «گفتگوی تازه» را باز کنید، یک مدل نمایشی انتخاب کنید و یک سؤال بفرستید.
+ 
++برای کاربر عادی، در فرم کاربر بخش «مدل‌های مجاز» را تنظیم کنید. برای تعیین پیش‌فرض ثبت‌نام، در فهرست مدل‌های زبانی گزینهٔ «مدل پیش‌فرض کاربران جدید» را برای مدل‌های دلخواه علامت بزنید و ذخیره کنید. اعتبار مالی و مجوز مدل جداگانه بررسی می‌شوند. [راهنمای مدیریت دسترسی و ارتقا](docs/architecture.md#دسترسی-کاربر-به-مدل)
++
++
+ ## اتصال اولین مدل واقعی
+ 
+ ۱. کلید سرویس را در `.env` در متغیری مانند `LLM_GATEWAY_API_KEY` قرار دهید و `docker compose up -d --force-recreate backend` را اجرا کنید.
+diff --git a/backend/portal/admin.py b/backend/portal/admin.py
+index 472713e..660bd35 100644
+--- a/backend/portal/admin.py
++++ b/backend/portal/admin.py
+@@ -1,5 +1,9 @@
+ from django import forms
+ from django.contrib import admin, messages
++from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
++from django.contrib.admin.widgets import FilteredSelectMultiple
++from django.db import transaction
++from django.template.response import TemplateResponse
+ from django.contrib.auth.admin import UserAdmin
+ from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+ from django.contrib.auth.models import User
+@@ -27,7 +31,28 @@ from .discovery_http import DiscoveryError, ERRORS
+ from .models import Account, LanguageModel, Message, ModelConnection, SystemSettings
+ 
+ 
++def model_selection_field():
++    return forms.ModelMultipleChoiceField(
++        label="مدل‌های مجاز",
++        queryset=LanguageModel.objects.order_by("name", "pk"),
++        required=False,
++        widget=FilteredSelectMultiple("مدل‌ها", False),
++        help_text="انتخاب خالی یعنی بدون مجوز. مدیر کل به همهٔ مدل‌های فعال دسترسی دارد.",
++    )
++
++
+ class PortalUserFields(forms.Form):
++    allowed_models = model_selection_field()
++
++    def __init__(self, *args, **kwargs):
++        super().__init__(*args, **kwargs)
++        models = (
++            self.instance.account.allowed_models.all()
++            if self.instance.pk
++            else LanguageModel.objects.filter(default_for_new_accounts=True)
++        )
++        self.initial["allowed_models"] = models.values_list("pk", flat=True)
++
+     role = forms.ChoiceField(
+         label="نقش",
+         choices=[("user", "User — کاربر"), ("admin", "Admin — مدیر")],
+@@ -76,6 +101,77 @@ class BalanceFilter(admin.SimpleListFilter):
+         )
+ 
+ 
++class ModelAccessFilter(admin.SimpleListFilter):
++    title = "دسترسی به مدل فعال"
++    parameter_name = "accessible_model"
++
++    def lookups(self, request, model_admin):
++        return (
++            LanguageModel.objects.filter(enabled=True)
++            .order_by("name", "pk")
++            .values_list("pk", "name")
++        )
++
++    def queryset(self, request, queryset):
++        if self.value() is None:
++            return queryset
++        if self.value() not in {str(pk) for pk, _ in self.lookup_choices}:
++            return queryset.none()
++        return queryset.filter(
++            Q(is_superuser=True) | Q(account__allowed_models=self.value())
++        ).distinct()
++
++
++class BulkModelAccessForm(forms.Form):
++    operation = forms.ChoiceField(
++        label="عملیات",
++        choices=[
++            ("add", "افزودن مدل‌های انتخاب‌شده"),
++            ("remove", "حذف مدل‌های انتخاب‌شده"),
++            ("set", "جایگزینی کل فهرست"),
++        ],
++    )
++    allowed_models = model_selection_field()
++
++
++@admin.action(
++    permissions=["change"], description="تغییر دسترسی مدل‌های کاربران انتخاب‌شده"
++)
++def manage_model_access(modeladmin, request, queryset):
++    form = BulkModelAccessForm(
++        request.POST if "confirm_access" in request.POST else None
++    )
++    if form.is_valid():
++        models = list(form.cleaned_data["allowed_models"])
++        operation = form.cleaned_data["operation"]
++        with transaction.atomic():
++            accounts = (
++                Account.objects.select_for_update()
++                .filter(user__in=queryset)
++                .order_by("pk")
++            )
++            for account in accounts:
++                if operation == "add":
++                    account.allowed_models.add(*models)
++                elif operation == "remove":
++                    account.allowed_models.remove(*models)
++                else:
++                    account.allowed_models.set(models)
++        modeladmin.message_user(request, "دسترسی کاربران به‌روزرسانی شد.")
++        return None
++    return TemplateResponse(
++        request,
++        "admin/portal/manage_model_access.html",
++        {
++            **modeladmin.admin_site.each_context(request),
++            "title": "تغییر دسترسی کاربران به مدل‌ها",
++            "form": form,
++            "ids": queryset.values_list("pk", flat=True),
++            "selection": ACTION_CHECKBOX_NAME,
++        },
++    )
++
++
+ admin.site.unregister(User)
+ 
+ 
+@@ -91,6 +187,7 @@ class PortalUserAdmin(UserAdmin):
+                 "fields": (
+                     "role",
+                     "is_active",
++                    "allowed_models",
+                     "initial_credit",
+                     "credit_reason",
+                 )
+@@ -106,6 +203,7 @@ class PortalUserAdmin(UserAdmin):
+                 "fields": (
+                     "role",
+                     "is_active",
++                    "allowed_models",
+                     "consumed_tokens",
+                     "credit_details",
+                     "credit_history",
+@@ -115,7 +213,7 @@ class PortalUserAdmin(UserAdmin):
+         ),
+         UserAdmin.fieldsets[3],
+     )
+-    actions = [manage_credit]
++    actions = (manage_credit, manage_model_access)
+     readonly_fields = (
+         "credit_details",
+         "credit_history",
+@@ -130,9 +228,10 @@ class PortalUserAdmin(UserAdmin):
+         "role_label",
+         "is_active",
+         "credit_details",
++        "model_access_label",
+         "last_use",
+     )
+-    list_filter = ("is_active", BalanceFilter)
++    list_filter = ("is_active", ModelAccessFilter, BalanceFilter)
+     filter_horizontal = ()
+ 
+     def get_queryset(self, request):
+@@ -140,6 +239,7 @@ class PortalUserAdmin(UserAdmin):
+             super()
+             .get_queryset(request)
+             .select_related("account")
++            .prefetch_related("account__allowed_models")
+             .annotate(
+                 last_usage=Max(
+                     "credit_entries__created_at", filter=Q(credit_entries__kind="usage")
+@@ -147,6 +247,15 @@ class PortalUserAdmin(UserAdmin):
+             )
+         )
+ 
++    @admin.display(description="مدل‌های مجاز")
++    def model_access_label(self, obj):
++        if obj.is_superuser:
++            return "همهٔ مدل‌های فعال"
++        return (
++            "، ".join(m.name for m in obj.account.allowed_models.all() if m.enabled)
++            or "بدون دسترسی"
++        )
++
+     @admin.display(description="آخرین مصرف")
+     def last_use(self, obj):
+         return obj.last_usage
+@@ -209,7 +318,8 @@ class PortalUserAdmin(UserAdmin):
+         # The admin change form is atomic. Serialize edits with admission and settlement.
+         if change:
+             Account.objects.select_for_update().get(user_id=obj.pk)
+-        obj.is_staff = obj.is_superuser = form.cleaned_data["role"] == "admin"
++        if not change or "role" in form.changed_data:
++            obj.is_staff = obj.is_superuser = form.cleaned_data["role"] == "admin"
+         if not change and form.cleaned_data.get("initial_credit") is not None:
+             obj.initial_credit_grant = (
+                 billing.rial(form.cleaned_data["initial_credit"]),
+@@ -217,6 +327,8 @@ class PortalUserAdmin(UserAdmin):
+                 request.user,
+             )
+         super().save_model(request, obj, form, change)
++        if not change or "allowed_models" in form.changed_data:
++            obj.account.allowed_models.set(form.cleaned_data["allowed_models"])
+         if change and not obj.is_active and "is_active" in form.changed_data:
+             Message.objects.filter(
+                 conversation__user=obj, role="user", status="running"
+@@ -309,9 +421,11 @@ class LanguageModelAdmin(CatalogAdmin):
+         "connection",
+         "model_id",
+         "enabled",
++        "default_for_new_accounts",
+         "prices",
+         "model_stats",
+     ]
++    list_editable = ("default_for_new_accounts",)
+     list_filter = ["provider", "connection", "enabled", "auto_thinking"]
+     search_fields = ["name", "model_id"]
+     autocomplete_fields = ["connection"]
+@@ -375,6 +489,7 @@ class LanguageModelAdmin(CatalogAdmin):
+                     "model_id",
+                     "identity_summary",
+                     "enabled",
++                    "default_for_new_accounts",
+                 ]
+             },
+         ),
+diff --git a/backend/portal/migrations/0020_model_access.py b/backend/portal/migrations/0020_model_access.py
+new file mode 100644
+index 0000000..96e35d6
+--- /dev/null
++++ b/backend/portal/migrations/0020_model_access.py
+@@ -0,0 +1,35 @@
++# Generated by Django 5.2.19 on 2026-11-30 14:23
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = (
++        ("portal", "0019_system_settings"),
++    )
++
++    operations = (
++        migrations.AddField(
++            model_name="account",
++            name="allowed_models",
++            field=models.ManyToManyField(
++                blank=True,
++                related_name="allowed_accounts",
++                to="portal.languagemodel",
++                verbose_name="مدل\u200cهای مجاز",
++            ),
++        ),
++        migrations.AddField(
++            model_name="languagemodel",
++            name="default_for_new_accounts",
++            field=models.BooleanField(
++                default=False, verbose_name="مدل پیش\u200cفرض کاربران جدید"
++            ),
++        ),
++        migrations.RunSQL(
++            """INSERT INTO portal_account_allowed_models (account_id, languagemodel_id)
++               SELECT a.id, m.id FROM portal_account a CROSS JOIN portal_languagemodel m
++               WHERE m.enabled""",
++            reverse_sql=migrations.RunSQL.noop,
++        ),
++    )
+diff --git a/backend/portal/model_access.py b/backend/portal/model_access.py
+new file mode 100644
+index 0000000..802f182
+--- /dev/null
++++ b/backend/portal/model_access.py
+@@ -0,0 +1,24 @@
++"""Effective model grants for catalog reads and admission of new generation work."""
++
++from rest_framework.exceptions import PermissionDenied
++
++from .models import LanguageModel
++
++
++def accessible_models(user):
++    models = LanguageModel.objects.filter(enabled=True)
++    if not user.is_superuser:
++        models = models.filter(allowed_accounts__user_id=user.pk)
++    return models.select_related("connection").order_by("pk")
++
++
++def require_models(user, model_ids):
++    models = list(accessible_models(user).filter(pk__in=model_ids))
++    if len(models) != len(model_ids):
++        raise PermissionDenied(
++            {
++                "code": "model_access_denied",
++                "detail": "به یک یا چند مدل انتخاب‌شده دسترسی ندارید. مدل مجاز دیگری انتخاب کنید.",
++            }
++        )
++    return models
+diff --git a/backend/portal/models.py b/backend/portal/models.py
+index 7802ea5..f7ff95d 100644
+--- a/backend/portal/models.py
++++ b/backend/portal/models.py
+@@ -16,6 +16,12 @@ from .validators import validate_connection_url, validate_key_env
+ 
+ class Account(models.Model):
+     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
++    allowed_models = models.ManyToManyField(
++        "LanguageModel",
++        blank=True,
++        related_name="allowed_accounts",
++        verbose_name="مدل‌های مجاز",
++    )
+     credit_limit_rial = models.PositiveBigIntegerField(default=0, editable=False)
+     credit_used_rial = models.PositiveBigIntegerField(default=0, editable=False)
+     credit_reserved_rial = models.PositiveBigIntegerField(default=0, editable=False)
+@@ -49,6 +55,14 @@ def create_user_account(sender, instance, created, raw, using, **kwargs):
+         )
+ 
+ 
++@receiver(post_save, sender=Account)
++def grant_default_models(sender, instance, created, raw, using, **kwargs):
++    if created and not raw:
++        instance.allowed_models.set(
++            LanguageModel.objects.using(using).filter(default_for_new_accounts=True)
++        )
++
++
+ class ModelConnection(models.Model):
+     """Configuration only: the actual API key stays in the server environment."""
+ 
+@@ -146,6 +160,9 @@ class LanguageModel(models.Model):
+     context_window = models.PositiveIntegerField(default=8192)
+     max_output_tokens = models.PositiveIntegerField(default=512)
+     enabled = models.BooleanField(default=True)
++    default_for_new_accounts = models.BooleanField(
++        default=False, verbose_name="مدل پیش‌فرض کاربران جدید"
++    )
+ 
+     adaptive_min_output = models.PositiveIntegerField(
+         null=True,
+diff --git a/backend/portal/probe_admin.py b/backend/portal/probe_admin.py
+index b662fce..712dde5 100644
+--- a/backend/portal/probe_admin.py
++++ b/backend/portal/probe_admin.py
+@@ -60,7 +60,9 @@ def probe_view(admin, request, pk):
+             ticket = request.POST["ticket"]
+             plan = signing.loads(ticket, salt=salt, max_age=900)
+             index = int(request.POST.get("step", "-1"))
+-            data = advance(pk, plan, index, request.POST.get("consent") == "yes")
++            data = advance(
++                request.user, pk, plan, index, request.POST.get("consent") == "yes"
++            )
+             ctx.update(
+                 result=data["rows"],
+                 finished=data.get("finished"),
+diff --git a/backend/portal/probing.py b/backend/portal/probing.py
+index 5f253b9..c99e9d2 100644
+--- a/backend/portal/probing.py
++++ b/backend/portal/probing.py
+@@ -5,15 +5,17 @@ import json
+ import re
+ from datetime import timedelta
+ 
+-from django.core.exceptions import ValidationError
++from django.core.exceptions import PermissionDenied, ValidationError
+ from django.db import transaction
+ from django.utils import timezone
+ 
+ from . import connection_auth
+-from .billing import calculate_cost
++from .billing import balance, calculate_cost, locked_account
+ from .capabilities import connection_signature, runtime_model
+ from .discovery_http import DiscoveryError, credential, read_json
++from .model_access import accessible_models
+ from .models import LanguageModel
++from .permissions import is_portal_admin
+ from .reasoning_contracts import WIRE
+ 
+ PATHS = {
+@@ -135,18 +137,26 @@ def extract(rows):
+     return facts
+ 
+ 
+-def advance(pk, plan, index, consent):
++def advance(operator, pk, plan, index, consent):
+     """Claim one call per signed step before network I/O. Abandoned calls are never retried automatically."""
+     if consent is not True:
+         raise ValidationError("مجوز صریح مدیر لازم است.")
+     digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+     now = timezone.now().timestamp()
+     with transaction.atomic():
++        account = locked_account(operator.pk)
++        operator = account.user
++        if not is_portal_admin(operator):
++            raise PermissionDenied
+         model = (
+-            LanguageModel.objects.select_for_update(of=("self",))
+-            .select_related("connection")
+-            .get(pk=pk)
++            accessible_models(operator)
++            .select_for_update(of=("self",))
++            .filter(pk=pk)
++            .first()
+         )
++        if model is None:
++            raise PermissionDenied("به این مدل دسترسی ندارید.")
++
+         if (
+             not model.connection
+             or model.model_id != plan["model"]
+@@ -214,6 +224,15 @@ def advance(pk, plan, index, consent):
+             ),
+             None,
+         )
++        if not cached:
++            # Diagnostics have a fixed per-call cap and do not post chat transactions.
++            cost = refreshed["cost_rial"]
++            if cost is None:
++                raise ValidationError("برای آزمایش، ابتدا تعرفهٔ مدل را تعیین کنید.")
++            if cost // len(steps) > balance(account)["credit_available_rial"]:
++                raise ValidationError(
++                    "اعتبار آزاد برای اجرای این گام آزمایش کافی نیست."
++                )
+         data["rows"].append(
+             {
+                 "wire": wire,
+diff --git a/backend/portal/services.py b/backend/portal/services.py
+index 042a3e0..3b57de8 100644
+--- a/backend/portal/services.py
++++ b/backend/portal/services.py
+@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404
+ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+ 
+ from .branches import BranchState, RequestConflict, UNSPECIFIED
++from .model_access import require_models
+ from .models import (
+     Account,
+     Conversation,
+@@ -341,10 +342,14 @@ def reserve_turn(
+         account = (
+             Account.objects.get(user=user) if estimate else _locked_account(user.pk)
+         )
+-        if not get_user_model().objects.filter(pk=user.pk, is_active=True).exists():
++        user = (
++            get_user_model()
++            .objects.filter(pk=user.pk, is_active=True)
++            .only("id", "is_superuser")
++            .first()
++        )
++        if user is None:
+             raise PermissionDenied("این حساب غیرفعال است.")
+-        if not estimate and _expire_locked(user.pk, timezone.now()):
+-            account.refresh_from_db()
+         chats = (
+             Conversation.objects.all()
+             if estimate
+@@ -361,8 +366,6 @@ def reserve_turn(
+             raise RequestConflict(
+                 "این درخواست قبلاً ثبت شده است. تاریخچه را بررسی کنید."
+             )
+-        if chat and chat.messages.filter(role="user", status="running").exists():
+-            raise RequestConflict("در این گفتگو درخواستی در حال پردازش است.")
+         branch = BranchState(chat) if chat else None
+         if branch:
+             branch.check_leaf(expected_leaf)
+@@ -406,17 +409,15 @@ def reserve_turn(
+             )
+         if not 1 <= len(model_ids) <= 3 or len(set(model_ids)) != len(model_ids):
+             raise ValidationError("یک تا سه مدل متفاوت انتخاب کنید.")
++        models = require_models(user, model_ids)
+         if len(model_ids) > 1 and not SystemSettings.comparison_enabled():
+             raise ValidationError(
+                 "مقایسهٔ مدل‌ها غیرفعال است. برای این پیام یک مدل انتخاب کنید."
+             )
+-        models = list(
+-            LanguageModel.objects.filter(pk__in=model_ids, enabled=True)
+-            .select_related("connection")
+-            .order_by("id")
+-        )
+-        if len(models) != len(model_ids):
+-            raise ValidationError("یکی از مدل‌ها موجود یا فعال نیست.")
++        if not estimate and _expire_locked(user.pk, timezone.now()):
++            account.refresh_from_db()
++        if chat and chat.messages.filter(role="user", status="running").exists():
++            raise RequestConflict("در این گفتگو درخواستی در حال پردازش است.")
+         plans = _admission_plan(chat, models, content, thinking, reasoning, history_ids)
+         available = billing.balance(account)["credit_available_rial"]
+         try:
+diff --git a/backend/portal/templates/admin/portal/manage_model_access.html b/backend/portal/templates/admin/portal/manage_model_access.html
+new file mode 100644
+index 0000000..e99eb0b
+--- /dev/null
++++ b/backend/portal/templates/admin/portal/manage_model_access.html
+@@ -0,0 +1,11 @@
++{% extends "admin/base_site.html" %}
++{% load static %}
++{% block extrahead %}{{ block.super }}<script src="{% url 'admin:jsi18n' %}"></script>{{ form.media }}{% endblock %}
++{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">{% endblock %}
++{% block content %}
++<p>{{ ids|length }} کاربر انتخاب شده است.</p>
++<form method="post">{% csrf_token %}{{ form.as_p }}
++<input type="hidden" name="action" value="manage_model_access">
++{% for id in ids %}<input type="hidden" name="{{ selection }}" value="{{ id }}">{% endfor %}
++<button type="submit" name="confirm_access">ثبت تغییر دسترسی</button>
++</form>{% endblock %}
+diff --git a/backend/portal/test_billing.py b/backend/portal/test_billing.py
+index e32e0f2..169b478 100644
+--- a/backend/portal/test_billing.py
++++ b/backend/portal/test_billing.py
+@@ -46,6 +46,7 @@ class BillingTests(TestCase):
+             )
+             for n, i, o in [("A", 1500000, 12000000), ("B", 400000, 1600000)]
+         ]
++        self.owner.account.allowed_models.set(self.models)
+         self.ids = [m.pk for m in self.models]
+         self.client = APIClient()
+         self.client.force_authenticate(self.owner)
+diff --git a/backend/portal/test_branches.py b/backend/portal/test_branches.py
+index abfec68..266b763 100644
+--- a/backend/portal/test_branches.py
++++ b/backend/portal/test_branches.py
+@@ -48,6 +48,7 @@ class RevisionTests(TestCase):
+             )
+             for n in ("A", "B", "C")
+         ]
++        self.owner.account.allowed_models.set(self.models)
+         self.ids = [m.pk for m in self.models]
+         self.calls = []
+ 
+@@ -222,6 +223,7 @@ class ConcurrentEditTests(TransactionTestCase):
+             model_id="demo",
+             name="Demo",
+         )
++        owner.account.allowed_models.add(model)
+         original, jobs = reserve_turn(owner, chat, "original", [model.pk])
+         finish_reply(jobs[0].reply.pk, "completed", "answer", usage=(10, 4))
+         ready = Barrier(2)
+diff --git a/backend/portal/test_comparison_settings.py b/backend/portal/test_comparison_settings.py
+index 3e0ab9b..e19ee81 100644
+--- a/backend/portal/test_comparison_settings.py
++++ b/backend/portal/test_comparison_settings.py
+@@ -32,6 +32,7 @@ class ComparisonSettingsTests(TestCase):
+             ).pk
+             for i in range(4)
+         ]
++        self.user.account.allowed_models.set(self.ids)
+         change_credit(self.user.pk, "grant", 100000, "fixture", "test")
+ 
+     def post(self, ids=None, path="", **fields):
+diff --git a/backend/portal/test_connections.py b/backend/portal/test_connections.py
+index 85025f0..55cf0b0 100644
+--- a/backend/portal/test_connections.py
++++ b/backend/portal/test_connections.py
+@@ -62,6 +62,7 @@ class ConnectionTests(TestCase):
+             connection=self.b,
+         )
+         self.user = get_user_model().objects.create_user("routing")
++        self.user.account.allowed_models.add(self.model_a, self.model_b)
+         self.chat = Conversation.objects.create(user=self.user, title="routing")
+         self.api = APIClient()
+         self.api.force_authenticate(self.user)
+@@ -220,6 +221,7 @@ class ConnectionTests(TestCase):
+             model_id="other-id",
+             connection=self.a,
+         )
++        self.user.account.allowed_models.add(extra)
+         seen = []
+ 
+         def handler(request):
+diff --git a/backend/portal/test_discovery.py b/backend/portal/test_discovery.py
+index fc40a83..564a8d6 100644
+--- a/backend/portal/test_discovery.py
++++ b/backend/portal/test_discovery.py
+@@ -340,6 +340,7 @@ class DiscoveryTests(TestCase):
+         model.input_price_per_million_rial = model.output_price_per_million_rial = 0
+         model.enabled = True
+         model.save()
++        self.user.account.allowed_models.add(model)
+         wire = []
+ 
+         def handle(req):
+@@ -532,6 +533,7 @@ class DiscoveryTests(TestCase):
+         model.input_price_per_million_rial = model.output_price_per_million_rial = 0
+         model.enabled = True
+         model.save()
++        self.user.account.allowed_models.add(model)
+         with upstream(lambda _: self.fail("attempted text generation")):
+             response = self.client.post(
+                 f"/api/conversations/{self.chat.pk}/",
+diff --git a/backend/portal/test_model_access.py b/backend/portal/test_model_access.py
+new file mode 100644
+index 0000000..e004704
+--- /dev/null
++++ b/backend/portal/test_model_access.py
+@@ -0,0 +1,227 @@
++from unittest.mock import patch
++
++from django.contrib.auth.models import User
++from django.db import connection
++from django.db.migrations.executor import MigrationExecutor
++from django.test import TestCase, TransactionTestCase
++from django.urls import reverse
++from rest_framework.test import APIClient
++
++from .billing import change_credit
++from .models import (
++    Account,
++    Conversation,
++    CreditTransaction,
++    LanguageModel,
++    Message,
++    SystemSettings,
++)
++
++
++def model(name, **fields):
++    return LanguageModel.objects.create(
++        name=name,
++        model_id=name,
++        provider="demo",
++        input_price_per_million_rial=1000000,
++        output_price_per_million_rial=1000000,
++        **fields,
++    )
++
++
++class ModelAccessTests(TestCase):
++    def setUp(self):
++        self.first = model("first", default_for_new_accounts=True)
++        self.second = model("second")
++        self.member = User.objects.create_user("member")
++        self.root = User.objects.create_superuser("operator")
++        self.api = APIClient()
++        self.api.force_login(self.member)
++        self.chat = Conversation.objects.create(user=self.member, title="history")
++        self.url = f"/api/conversations/{self.chat.pk}/"
++        self.client.force_login(self.root)
++
++    def catalog(self):
++        result = self.api.get("/api/models/?catalog=1")
++        self.assertIn("no-store", result["Cache-Control"])
++        return [row["id"] for row in result.json()]
++
++    def test_defaults_are_snapshots_and_only_superuser_has_implicit_grants(self):
++        self.assertEqual(self.catalog(), [self.first.pk])
++        third = model("third", default_for_new_accounts=True)
++        self.first.default_for_new_accounts = False
++        self.first.save()
++        later = User.objects.create_user("staff", is_staff=True)
++        self.assertEqual(self.catalog(), [self.first.pk])
++        self.api.force_login(later)
++        self.assertEqual(self.catalog(), [third.pk])
++        later.account.allowed_models.clear()
++        self.assertEqual(self.catalog(), [])
++        self.api.force_login(self.root)
++        self.assertEqual(self.catalog(), [self.first.pk, self.second.pk, third.pk])
++        third.enabled = False
++        third.save()
++        self.assertNotIn(third.pk, self.catalog())
++        chat = Conversation.objects.create(user=self.root, title="root")
++        result = self.api.post(
++            f"/api/conversations/{chat.pk}/",
++            {"model_ids": [third.pk], "content": "q"},
++            format="json",
++        )
++        self.assertEqual(result.status_code, 403)
++
++    def test_admission_history_revisions_comparison_and_independent_billing(self):
++        payload = {"model_ids": [self.first.pk], "content": "question"}
++        self.assertEqual(
++            self.api.post(self.url, payload, format="json").status_code, 400
++        )
++        change_credit(self.member.pk, "grant", 10000, "test", "test")
++        accepted = self.api.post(self.url, payload, format="json")
++        self.assertEqual(accepted.status_code, 200)
++        previous = accepted.json()
++        self.member.account.allowed_models.set([self.second])
++        SystemSettings.objects.update_or_create(
++            pk=1, defaults={"enable_model_comparison": True}
++        )
++        account_before = Account.objects.values().get(user=self.member)
++        ledger_before = list(CreditTransaction.objects.values().order_by("pk"))
++        leaf = previous["active_leaf"]
++        with patch("portal.streaming.stream_complete") as provider:
++            for path in (
++                self.url,
++                self.url + "stream/",
++                self.url + "estimate/",
++                "/api/credits/estimate/",
++            ):
++                bodies = [
++                    payload,
++                    {**payload, "model_ids": [self.second.pk, self.first.pk]},
++                ]
++                if path != "/api/credits/estimate/":
++                    bodies += [
++                        {"edit_of": leaf, "content": "inherited"},
++                        {**payload, "edit_of": leaf},
++                    ]
++                for body in bodies:
++                    with self.subTest(path=path, body=body):
++                        response = self.api.post(path, body, format="json")
++                        self.assertEqual(response.status_code, 403)
++                        self.assertEqual(response.json()["code"], "model_access_denied")
++            self.member.account.allowed_models.clear()
++            self.assertEqual(self.catalog(), [])
++            self.assertEqual(
++                self.api.post(self.url, payload, format="json").status_code, 403
++            )
++            self.member.account.allowed_models.add(self.first)
++            LanguageModel.objects.filter(pk=self.first.pk).update(enabled=False)
++            self.assertEqual(
++                self.api.post(self.url, payload, format="json").status_code, 403
++            )
++            provider.assert_not_called()
++        self.assertEqual(Account.objects.values().get(user=self.member), account_before)
++        self.assertEqual(
++            list(CreditTransaction.objects.values().order_by("pk")), ledger_before
++        )
++        self.assertEqual(self.api.get(self.url).json(), previous)
++        reply = previous["messages"][-1]
++        for value in ("up", "down", ""):
++            response = self.api.put(
++                f"{self.url}messages/{reply['id']}/feedback/",
++                {"feedback": value},
++                format="json",
++            )
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(Message.objects.get(pk=reply["id"]).feedback, value)
++
++    def test_admin_changes_creation_defaults_without_rewriting_existing_grants(self):
++        url = reverse("admin:portal_languagemodel_changelist")
++        formset = self.client.get(url).context["cl"].formset
++        data = {f"form-{k}": v for k, v in formset.management_form.initial.items()}
++        for form in formset:
++            data[f"{form.prefix}-id"] = form.instance.pk
++            if form.instance.pk == self.second.pk:
++                data[f"{form.prefix}-default_for_new_accounts"] = "on"
++        response = self.client.post(url, {**data, "_save": "1"})
++        self.assertEqual(response.status_code, 302)
++        created = User.objects.create_user("next")
++        self.assertEqual(list(created.account.allowed_models.all()), [self.second])
++        self.assertEqual(self.catalog(), [self.first.pk])
++
++    def test_admin_add_edit_filter_and_bulk_permissions(self):
++        add_url = reverse("admin:auth_user_add")
++        initial = self.client.get(add_url).context["adminform"].form
++        self.assertEqual(list(initial.initial["allowed_models"]), [self.first.pk])
++        data = {
++            "username": "created",
++            "role": "user",
++            "is_active": "on",
++            "usable_password": "true",
++            "password1": "Pass-test-59742!",
++            "password2": "Pass-test-59742!",
++            "allowed_models": [self.second.pk],
++        }
++        self.assertEqual(self.client.post(add_url, data).status_code, 302)
++        created = User.objects.get(username="created")
++        self.assertEqual(list(created.account.allowed_models.all()), [self.second])
++        edit = reverse("admin:auth_user_change", args=[self.member.pk])
++        self.assertEqual(
++            self.client.post(
++                edit,
++                {"username": self.member.username, "role": "user", "is_active": "on"},
++            ).status_code,
++            302,
++        )
++        self.assertEqual(self.catalog(), [])
++        listing = reverse("admin:auth_user_changelist")
++        filtered = self.client.get(listing, {"accessible_model": self.second.pk})
++        self.assertCountEqual(filtered.context["cl"].queryset, [created, self.root])
++        bulk = {
++            "action": "manage_model_access",
++            "_selected_action": [self.member.pk, created.pk],
++        }
++        preview = self.client.post(listing, bulk)
++        self.assertContains(preview, "confirm_access")
++        for operation, ids, expected in [
++            ("add", [self.first.pk], [self.first.pk]),
++            ("set", [self.first.pk, self.second.pk], [self.first.pk, self.second.pk]),
++            ("remove", [self.first.pk], [self.second.pk]),
++            ("set", [], []),
++        ]:
++            response = self.client.post(
++                listing,
++                {
++                    **bulk,
++                    "operation": operation,
++                    "allowed_models": ids,
++                    "confirm_access": "1",
++                },
++            )
++            self.assertEqual(response.status_code, 302)
++            self.assertEqual(self.catalog(), expected)
++        self.assertFalse(created.account.allowed_models.exists())
++
++
++class AccessMigrationTests(TransactionTestCase):
++    def test_upgrade_grants_active_catalog_and_preserves_existing_rows(self):
++        user = User.objects.create_user("existing")
++        first, second = model("A"), model("B")
++        model("disabled", enabled=False)
++        chat = Conversation.objects.create(user=user, title="retained")
++        answer = Message.objects.create(
++            conversation=chat, model=first, role="assistant", content="old answer"
++        )
++        change_credit(user.pk, "grant", 12345, "existing", "retained")
++        account = Account.objects.values().get(user=user)
++        posting = CreditTransaction.objects.values().get(user=user)
++        executor = MigrationExecutor(connection)
++        executor.migrate([("portal", "0019_system_settings")])
++        executor = MigrationExecutor(connection)
++        executor.migrate(executor.loader.graph.leaf_nodes())
++        self.assertCountEqual(user.account.allowed_models.all(), [first, second])
++        self.assertEqual(Account.objects.values().get(user=user), account)
++        self.assertEqual(CreditTransaction.objects.values().get(user=user), posting)
++        self.assertEqual(Message.objects.get(pk=answer.pk).content, "old answer")
++        self.assertEqual(Conversation.objects.get(pk=chat.pk).title, "retained")
++        self.assertFalse(
++            User.objects.create_user("after").account.allowed_models.exists()
++        )
+diff --git a/backend/portal/test_reasoning_profiles.py b/backend/portal/test_reasoning_profiles.py
+index f771954..27228fc 100644
+--- a/backend/portal/test_reasoning_profiles.py
++++ b/backend/portal/test_reasoning_profiles.py
+@@ -242,6 +242,7 @@ class ProfileTests(TestCase):
+             input_price_per_million_rial=0,
+             output_price_per_million_rial=0,
+         )
++        self.user.account.allowed_models.set(self.conn.models.all())
+         ids = [self.model(r["id"]).pk for r in rows]
+         settings = {
+             str(k): v
+diff --git a/backend/portal/test_reservations.py b/backend/portal/test_reservations.py
+index 9ecb91e..c03b418 100644
+--- a/backend/portal/test_reservations.py
++++ b/backend/portal/test_reservations.py
+@@ -33,6 +33,7 @@ class ReservationTests(TransactionTestCase):
+             model_id="m",
+             max_output_tokens=100,
+         )
++        self.user.account.allowed_models.add(self.model)
+         self.chats = [
+             Conversation.objects.create(user=self.user, title=str(i)) for i in range(2)
+         ]
+diff --git a/backend/portal/test_stream_http.py b/backend/portal/test_stream_http.py
+index 60c6d85..c94dd14 100644
+--- a/backend/portal/test_stream_http.py
++++ b/backend/portal/test_stream_http.py
+@@ -72,6 +72,7 @@ class StreamHTTPTests(TransactionTestCase):
+             )
+             for name in ("fast", "medium", "slow")
+         ]
++        self.user.account.allowed_models.set(self.models)
+         self.chats = [
+             Conversation.objects.create(user=self.user, title=letter)
+             for letter in ("A", "B", "C")
+@@ -498,6 +499,7 @@ class StreamHTTPTests(TransactionTestCase):
+                 await SystemSettings.objects.filter(pk=1).aupdate(
+                     enable_model_comparison=False
+                 )
++                await self.user.account.allowed_models.aclear()
+                 for model in reversed(self.models):
+                     gates[model.pk].set()
+                     event = await stream.until("delta")
+diff --git a/backend/portal/test_thinking.py b/backend/portal/test_thinking.py
+index 9004217..aafad18 100644
+--- a/backend/portal/test_thinking.py
++++ b/backend/portal/test_thinking.py
+@@ -48,6 +48,7 @@ class ThinkingTests(TestCase):
+             thinking_default="max",
+             reasoning_policy="preserve",
+         )
++        self.user.account.allowed_models.add(self.model)
+         self.client = APIClient()
+         self.client.force_authenticate(self.user)
+         self.url = f"/api/conversations/{self.chat.pk}/"
+@@ -219,6 +220,7 @@ class ThinkingTests(TestCase):
+         # A pre-discovery alias may share an upstream ID but keeps its own history.
+         self.model.legacy_alias = True
+         self.model.save()
++        self.user.account.allowed_models.add(self.model)
+         _, jobs = reserve_turn(self.user, self.chat, "q", [self.model.pk])
+         self.assertEqual(jobs[0].messages, [{"role": "user", "content": "q"}])
+ 
+diff --git a/backend/portal/test_universal_discovery.py b/backend/portal/test_universal_discovery.py
+index ce81340..e3c5734 100644
+--- a/backend/portal/test_universal_discovery.py
++++ b/backend/portal/test_universal_discovery.py
+@@ -10,7 +10,7 @@ from unittest.mock import patch
+ from asgiref.sync import async_to_sync
+ from django.contrib.auth import get_user_model
+ from django.core.cache import cache
+-from django.core.exceptions import ValidationError
++from django.core.exceptions import PermissionDenied, ValidationError
+ from django.db import connections
+ from django.test import Client, TestCase, TransactionTestCase, override_settings
+ from django.utils import timezone
+@@ -82,6 +82,9 @@ class UniversalTests(TestCase):
+             output_price_per_million_rial=1000000,
+         )
+         self.user = get_user_model().objects.create_user("member")
++        self.user.account.allowed_models.add(self.model)
++        self.operator = get_user_model().objects.create_superuser("probe-operator")
++        change_credit(self.operator.pk, "grant", 10000, "probe", "test")
+ 
+     def test_multi_provider_gateway_identity_override_and_reset(self):
+         inventory = {
+@@ -318,6 +321,19 @@ class UniversalTests(TestCase):
+         with self.assertRaises(ValidationError):
+             profile.payload({"effort": "x"})
+ 
++    def test_probe_checks_operator_access_and_credit_before_live_call(self):
++        plan = plan_for(self.model, ["native_effort"], ["low"], 32, 128)
++        unfunded = get_user_model().objects.create_superuser("unfunded")
++        with patch("portal.probing.observe") as provider:
++            with self.assertRaises(PermissionDenied):
++                advance(self.user, self.model.pk, plan, 0, True)
++            with self.assertRaises(ValidationError):
++                advance(unfunded, self.model.pk, plan, 0, True)
++            LanguageModel.objects.filter(pk=self.model.pk).update(enabled=False)
++            with self.assertRaises(PermissionDenied):
++                advance(self.operator, self.model.pk, plan, 0, True)
++            provider.assert_not_called()
++
+     def test_probe_acceptance_negative_control_and_cache(self):
+         plan = plan_for(
+             self.model, ["router_effort", "native_effort"], ["low"], 64, 320
+@@ -333,10 +349,10 @@ class UniversalTests(TestCase):
+             ],
+         ) as http:
+             with self.assertRaises(ValidationError):
+-                advance(self.model.pk, plan, 0, False)
++                advance(self.operator, self.model.pk, plan, 0, False)
+             for i in range(5):
+-                data = advance(self.model.pk, plan, i, True)
+-            self.assertEqual(advance(self.model.pk, plan, 0, True), data)
++                data = advance(self.operator, self.model.pk, plan, i, True)
++            self.assertEqual(advance(self.operator, self.model.pk, plan, 0, True), data)
+             self.assertEqual(http.call_count, 5)
+             payloads = [c.kwargs["payload"] for c in http.call_args_list]
+             self.assertNotIn("reasoning", payloads[0])
+@@ -368,9 +384,9 @@ class UniversalTests(TestCase):
+             side_effect=[ANSWER, DiscoveryError("http", 400), ANSWER, ANSWER],
+         ) as http:
+             for i in range(3):
+-                advance(self.model.pk, first, i, True)
++                advance(self.operator, self.model.pk, first, i, True)
+             for i in range(4):
+-                result = advance(self.model.pk, later, i, True)
++                result = advance(self.operator, self.model.pk, later, i, True)
+             self.assertEqual(result["facts"]["efforts"], ["low", "high"])
+             self.assertEqual(http.call_count, 4)
+             self.assertTrue(all(row["cached"] for row in result["rows"][:3]))
+@@ -379,7 +395,7 @@ class UniversalTests(TestCase):
+         plan = plan_for(self.model, ["native_effort"], ["low"], 32, 128)
+         with patch("portal.probing.read_json", return_value=ANSWER):
+             for i in range(3):
+-                data = advance(self.model.pk, plan, i, True)
++                data = advance(self.operator, self.model.pk, plan, i, True)
+         self.assertNotIn("efforts", data["facts"])
+         for error in (
+             DiscoveryError("rate_limit", 429),
+@@ -390,8 +406,8 @@ class UniversalTests(TestCase):
+         ):
+             LanguageModel.objects.filter(pk=self.model.pk).update(probe_data={})
+             with patch("portal.probing.read_json", side_effect=error) as http:
+-                data = advance(self.model.pk, plan, 0, True)
+-                advance(self.model.pk, plan, 1, True)
++                data = advance(self.operator, self.model.pk, plan, 0, True)
++                advance(self.operator, self.model.pk, plan, 1, True)
+                 self.assertTrue(data["finished"])
+                 self.assertEqual(data["facts"], {})
+                 self.assertEqual(http.call_count, 1)
+@@ -426,7 +442,7 @@ class UniversalTests(TestCase):
+         url = f"/admin/portal/languagemodel/{self.model.pk}/verify-reasoning/"
+         self.client.force_login(self.user)
+         self.assertNotEqual(self.client.get(url).status_code, 200)
+-        admin = get_user_model().objects.create_superuser("operator")
++        admin = self.operator
+         browser = Client(enforce_csrf_checks=True)
+         browser.force_login(admin)
+         browser.get(url)
+@@ -451,11 +467,12 @@ class UniversalTests(TestCase):
+         with override_settings(DISCOVERY_LOCAL_ORIGINS=set()):
+             plan = plan_for(self.model, ["native_effort"], ["low"], 64, 256)
+             self.assertEqual(
+-                advance(self.model.pk, plan, 0, True)["rows"][0]["code"], "destination"
++                advance(self.operator, self.model.pk, plan, 0, True)["rows"][0]["code"],
++                "destination",
+             )
+ 
+     def test_reset_requires_confirmation_keeps_operational_settings(self):
+-        admin = get_user_model().objects.create_superuser("operator")
++        admin = self.operator
+         self.client.force_login(admin)
+         self.model.auto_thinking = False
+         self.model.canonical_provider, self.model.canonical_model = "manual", "m"
+@@ -544,8 +561,14 @@ class ConcurrentProbeTests(TransactionTestCase):
+             name="parallel", base_url="https://test.example", api_key_env=""
+         )
+         model = LanguageModel.objects.create(
+-            name="model", model_id="m", connection=conn, provider="openai"
++            name="model",
++            model_id="m",
++            connection=conn,
++            provider="openai",
++            input_price_per_million_rial=0,
++            output_price_per_million_rial=0,
+         )
++        operator = get_user_model().objects.create_superuser("tester")
+         plan = plan_for(model, ["native_effort"], ["new"], 32, 128)
+         started, release = Event(), Event()
+ 
+@@ -556,7 +579,7 @@ class ConcurrentProbeTests(TransactionTestCase):
+ 
+         def worker():
+             try:
+-                return advance(model.pk, plan, 0, True)
++                return advance(operator, model.pk, plan, 0, True)
+             finally:
+                 connections.close_all()
+ 
+@@ -568,9 +591,9 @@ class ConcurrentProbeTests(TransactionTestCase):
+             try:
+                 self.assertTrue(started.wait(10))
+                 with self.assertRaises(ValidationError):
+-                    advance(model.pk, plan, 0, True)
++                    advance(operator, model.pk, plan, 0, True)
+             finally:
+                 release.set()
+             first.result(timeout=10)
+-            self.assertEqual(len(advance(model.pk, plan, 0, True)["rows"]), 1)
++            self.assertEqual(len(advance(operator, model.pk, plan, 0, True)["rows"]), 1)
+             self.assertEqual(http.call_count, 1)
+diff --git a/backend/portal/test_user_admin.py b/backend/portal/test_user_admin.py
+index aeb86de..889a14e 100644
+--- a/backend/portal/test_user_admin.py
++++ b/backend/portal/test_user_admin.py
+@@ -110,6 +110,7 @@ class UserAdminTests(TestCase):
+             provider="demo",
+             model_id="demo",
+         )
++        chat.user.account.allowed_models.add(model)
+         self.assertEqual(
+             portal.post(
+                 f"/api/conversations/{chat.pk}/",
+@@ -251,6 +252,7 @@ class UserAdminTests(TestCase):
+             name="demo",
+             model_id="d",
+         )
++        user.account.allowed_models.add(model)
+         change_credit(user.pk, "grant", 10000, "setup", "test")
+         chat = Conversation.objects.create(user=user, title="retained")
+         url = f"/api/conversations/{chat.pk}/"
+diff --git a/backend/portal/tests.py b/backend/portal/tests.py
+index 663aaa8..fa6227b 100644
+--- a/backend/portal/tests.py
++++ b/backend/portal/tests.py
+@@ -74,6 +74,7 @@ class PortalTests(TestCase):
+             provider="demo",
+             max_output_tokens=2048,
+         )
++        self.user.account.allowed_models.add(self.a, self.b)
+         self.conversation = Conversation.objects.create(user=self.user, title="test")
+         self.url = f"/api/conversations/{self.conversation.pk}/"
+ 
+@@ -188,7 +189,7 @@ class PortalTests(TestCase):
+         self.assertEqual(self.send(content="  ").status_code, 400)
+         self.a.enabled = False
+         self.a.save()
+-        self.assertEqual(self.send().status_code, 400)
++        self.assertEqual(self.send().status_code, 403)
+ 
+     def test_partial_failure_preserves_success_and_usage(self):
+         SystemSettings.objects.update_or_create(
+@@ -283,6 +284,7 @@ class ConcurrentQuotaTests(TransactionTestCase):
+             provider="demo",
+             max_output_tokens=2048,
+         )
++        user.account.allowed_models.add(model)
+         conversation = Conversation.objects.create(user=user, title="parallel")
+         start = Barrier(2)
+ 
+diff --git a/backend/portal/views.py b/backend/portal/views.py
+index 3696a46..35aab50 100644
+--- a/backend/portal/views.py
++++ b/backend/portal/views.py
+@@ -3,11 +3,13 @@ from datetime import timedelta
+ 
+ from django.contrib.auth import authenticate, login, logout
+ from django.db import transaction
+-from django.db.models import Q, Exists, OuterRef, Sum
++from django.db.models import Exists, OuterRef, Q, Sum
+ from django.http import JsonResponse
+ from django.middleware.csrf import get_token
+ from django.shortcuts import get_object_or_404
+ from django.utils import timezone
++from django.utils.decorators import method_decorator
++from django.views.decorators.cache import never_cache
+ from django.views.decorators.csrf import csrf_protect
+ from django.views.decorators.http import require_GET, require_POST
+ from rest_framework import generics, permissions
+@@ -17,11 +19,11 @@ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+ from .billing import balance
+-from .branches import BranchState, UNSPECIFIED
++from .branches import UNSPECIFIED, BranchState
++from .model_access import accessible_models
+ from .models import (
+     Account,
+     Conversation,
+-    LanguageModel,
+     Message,
+     ModelUsage,
+     SystemSettings,
+@@ -34,8 +36,13 @@ from .serializers import (
+     ModelSerializer,
+     SendSerializer,
+ )
+-from .services import delete_conversation, request_cancel, reserve_turn, select_version
+-from .services import request_model_cancel
++from .services import (
++    delete_conversation,
++    request_cancel,
++    request_model_cancel,
++    reserve_turn,
++    select_version,
++)
+ from .streaming import EventStreamResponse, TurnStream, send_message
+ 
+ 
+@@ -99,15 +106,14 @@ def health(request):
+     return Response({"status": "ok"})
+ 
+ 
++@method_decorator(never_cache, name="dispatch")
+ class Models(generics.ListAPIView):
+     serializer_class = ModelSerializer
+-    queryset = (
+-        LanguageModel.objects.filter(enabled=True)
+-        .select_related("connection")
+-        .order_by("id")
+-    )
+     pagination_class = None
+ 
++    def get_queryset(self):
++        return accessible_models(self.request.user)
++
+ 
+ class Conversations(generics.ListCreateAPIView):
+     serializer_class = ConversationSerializer
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 477ddcf..77fa19f 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -20,7 +20,7 @@
+ | `POST /api/auth/login/` | نام کاربری و رمز عبور |
+ | `POST /api/auth/logout/` | پایان نشست |
+ | `GET /api/auth/me/` | مشخصات کاربر و وضعیت نسخه‌دار اعتبار ریالی |
+-| `GET /api/models/` | مدل‌های فعال؛ بدون کلید و endpoint |
++| `GET /api/models/` | مدل‌های فعال و مجاز کاربر جاری |
+ | `GET/POST /api/conversations/` | فهرست صفحه‌بندی‌شده با فیلتر اختیاری عنوان `q` و وضعیت `is_processing` / ایجاد گفتگو با title |
+ | `GET /api/conversations/{id}/` | پیام‌های گفتگوی متعلق به کاربر |
+ | `POST /api/conversations/{id}/` | ارسال content و model_ids؛ پاسخ‌ها و errors هر مدل |
+@@ -43,6 +43,23 @@
+ 
+ `User → Account` رابطهٔ یک‌به‌یک دارد. هر User چند Conversation و هر Conversation چند Message دارد. پیام دستیار به LanguageModel متصل است. هر مدل واقعی یک ModelConnection دارد که آدرس API و نام متغیر کلید را نگه می‌دارد؛ چند مدل می‌توانند از یک اتصال استفاده کنند. مقدار کلید فقط هنگام فراخوانی از محیط سرور خوانده می‌شود. ModelUsage مصرف هر کاربر برای هر مدل را مستقل از عمر پیام‌ها نگه می‌دارد. FKهای مدل با PROTECT از حذف ناخواستهٔ مشخصات مدل دارای مصرف جلوگیری می‌کنند؛ برای کنارگذاشتن مدل، enabled را خاموش کنید.
+ 
++## دسترسی کاربر به مدل
++
++رابطهٔ چندبه‌چند `Account.allowed_models` مجوزهای اختصاصی کاربران عادی و Staff را نگه می‌دارد. خالی بودن فهرست، ارسال با هر مدلی را می‌بندد. مدیر کل به همهٔ مدل‌های فعال دسترسی دارد. غیرفعال بودن سراسری مدل برای همه اعمال می‌شود. محدودیت مقایسهٔ هم‌زمان کماکان سه مدل است و تعداد مجوزهای یک حساب سقف ندارد.
++
++- در Django Admin، صفحهٔ ایجاد یا ویرایش کاربر، از «مدل‌های مجاز» یک یا چند مدل را انتخاب کنید. انتخاب همه و حذف همه در همان ابزار امکان‌پذیر است. انتخاب همه فقط مدل‌های هم‌اکنون موجود را شامل می‌شود.
++- فهرست کاربران، دسترسی مؤثر به مدل‌های فعال را نشان می‌دهد. از فیلتر «دسترسی به مدل فعال» برای یافتن کاربران یک مدل استفاده کنید. برای تغییر گروهی، کاربران را انتخاب کنید و عملیات «تغییر دسترسی مدل‌های کاربران انتخاب‌شده» را اجرا کنید. می‌توانید مدل‌ها را اضافه یا حذف کنید یا فهرست هر کاربر را با انتخاب جدید جایگزین کنید.
++- در فهرست یا فرم مدل‌های زبانی، «مدل پیش‌فرض کاربران جدید» را تنظیم و ذخیره کنید. هنگام ایجاد حساب، مدل‌های علامت‌خورده یک‌بار در مجوزهای آن کپی می‌شوند. برای پیش‌فرض ارزان فقط همان مدل را علامت بزنید. مدل جدید با این گزینهٔ خاموش ایجاد می‌شود. تغییر پیش‌فرض روی حساب‌های موجود اثر ندارد.
++- برای ارتقا، در زمان جایگزینی نسخه، ایجاد حساب و ارسال جدید را موقتاً متوقف کنید و به درخواست‌های جاری فرصت تکمیل بدهید. با تصویر جدید Backend فرمان زیر را اجرا کنید. Migration شمارهٔ ۰۰۲۰ برای هر حساب قبلی به‌ازای هر مدل فعال آن زمان یک مجوز می‌سازد. هیچ مدلی خودکار به‌عنوان پیش‌فرض کاربران آینده علامت نمی‌خورد. حجم جدول جدید متناسب با حاصل‌ضرب تعداد حساب‌ها و مدل‌های فعال زمان ارتقاست.
++
++```sh
++docker compose run --rm backend python manage.py migrate
++```
++
++`model_access.py` مجموعهٔ مدل‌های فعال مجاز را هم برای فهرست API و هم برای پذیرش درخواست تعیین می‌کند. `reserve_turn` پس از تعیین مدل‌های صریح یا ارث‌برده از نسخهٔ پیشین، کل مجموعه را قبل از رزرو اعتبار بررسی می‌کند. در صورت رد مجوز، پاسخ JSON با HTTP 403 و کد `model_access_denied` برمی‌گردد. برآورد هزینه همچنان هزینهٔ لازم و اعتبار موجود را برای مدل مجاز گزارش می‌کند. در ابزار تشخیصی مدیر، اجرای هر گام واقعی به تعرفه، دسترسی و اعتبار آزاد کافی برای سقف همان گام نیاز دارد؛ این ابزار طبق روال قبلی تراکنش چت ایجاد نمی‌کند.
++
++تغییر مجوز از درخواست بعدی اعمال می‌شود. درخواست پذیرفته‌شده با تعرفه و رزرو ثبت‌شده تسویه می‌شود. تاریخچه، کپی پاسخ، بازخورد و گزارش مالی از مجوز ارسال مستقل‌اند. در تب باز، کاتالوگ در بازگشت فوکوس، هر ۳۰ ثانیه در حالت قابل‌مشاهده و پس از خطای مجوز به‌روز می‌شود. انتخاب‌های قدیمی بر اساس فهرست تازه تصحیح می‌شوند.
++
+ ## چرخهٔ مقایسه
+ 
+ برای هر مدل، Backend پرسش‌ها و پاسخ‌های تکمیل‌شدهٔ همان مدل را جفت می‌کند. رزرو مجموع بودجه در یک تراکنش کوتاه انجام می‌شود. تماس‌های مستقل با مدل‌ها از راه HTTP ناهمگام اجرا می‌شوند. رویدادهای هر مدل با شناسهٔ درخواست، گفتگو و مدل به کارت مربوط می‌رسند. تسویهٔ هر مدل تراکنش مستقلی دارد. جزئیات در [راهنمای پردازش درخواست](streaming.md) آمده است.
+diff --git a/docs/discovery.md b/docs/discovery.md
+index 9a430f4..c74529e 100644
+--- a/docs/discovery.md
++++ b/docs/discovery.md
+@@ -46,7 +46,7 @@ Resolver ابتدا شناسهٔ دقیق، سپس بخش انتهایی مسی
+ 
+ ۱. در فرم مدل «بررسی استدلال و آزمایش سطح‌ها» را باز کنید. قراردادهای مورد بررسی و مقدارهای پیشنهادی را تعیین کنید. اگر سطحی مستند نیست، آن را به‌عنوان فرضیهٔ آزمایش وارد کنید. ابزار سه شکل `reasoning_effort`، `reasoning.effort` و `thinking.effort` را می‌آزماید. کنترل بودجه از Metadata یا تنظیم دستی مدل خوانده می‌شود.
+ 
+-۲. پیش‌نمایش تعداد تماس، سقف خروجی هر تماس و برآورد کل بر مبنای **تعرفهٔ فروش ثبت‌شده** را ببینید. هزینهٔ واقعی حساب upstream تابع قرارداد آن سرویس است. اگر تعرفه موجود نباشد، برآورد «نامعلوم» است. آزمایش از اعتبار Provider استفاده می‌کند و در دفتر کاربر گفتگو برداشت ایجاد نمی‌کند.
++۲. پیش‌نمایش تعداد تماس، سقف خروجی هر تماس و برآورد کل بر مبنای **تعرفهٔ فروش ثبت‌شده** را ببینید. هزینهٔ واقعی حساب upstream تابع قرارداد آن سرویس است. اگر تعرفه موجود نباشد، برآورد «نامعلوم» است. اجرای گام تازه به مدل فعال، تعرفهٔ مشخص و اعتبار آزاد کافی در حساب مدیر برای سقف همان گام نیاز دارد. آزمایش از اعتبار Provider استفاده می‌کند و در دفتر کاربر گفتگو برداشت ایجاد نمی‌کند.
+ 
+ ۳. برای هر تماس «تأیید هزینه و اجرای گام بعد» را بزنید. اولین تماس شامل یک سؤال ثابت است. برای هر قرارداد یک مقدار کنترل نامعتبر و سپس مقدارهای انتخابی بررسی می‌شوند. حداکثر ۹ تماس، ۲۵۶ توکن خروجی برای هر تماس و مجموع بودجهٔ تعیین‌شده اعمال می‌شوند. هنگام خطای اعتبار، مجوز، شبکه، Timeout یا Rate Limit آزمایش متوقف می‌شود. فقط کد، وضعیت، نوع فیلد استدلال و فهرست پاک‌سازی‌شدهٔ مقدارهای اعلامی ذخیره می‌شوند. متن تولیدی و متن خام خطای سرویس ذخیره نمی‌شوند.
+ 
+diff --git a/docs/validation.md b/docs/validation.md
+index 59b8e1b..99f1afa 100644
+--- a/docs/validation.md
++++ b/docs/validation.md
+@@ -115,3 +115,9 @@ Playwright در Chromium از طریق Nginx رزرو حین تولید، هزی
+ در نسخهٔ دارای Migration شمارهٔ ۰۰۱۹، هر ۱۳۷ تست Django روی PostgreSQL و هر ۱۵ تست Node موفق شدند. TypeScript، ساخت تولیدی Vite، Ruff، بررسی Django و تطبیق Migrationها موفق بودند. در محیط آزمایش، تنظیم فعال پس از راه‌اندازی مجدد کانتینر Backend خوانده شد و سپس مقدار اولیهٔ خاموش بازگردانده شد.
+ 
+ Chromium از مسیر Nginx، تغییر تنظیم در تب باز، انتخاب تک‌مدلی، خواندن هر سه پاسخ در عرض موبایل هنگام غیرفعال‌کردن مقایسه و ویرایش یک گفتگوی قدیمی با یک مدل را بررسی کرد. بعد از ویرایش، نسخهٔ قبلی همچنان قابل مشاهده بود. آزمون ASGI نیز پس از شروع سه Provider تنظیم را خاموش کرد و دریافت و تسویهٔ هر سه پاسخ را تا انتها بررسی کرد. [راهنمای مدیر و رفتار گفتگو](streaming.md)
++
++## دسترسی اختصاصی مدل و کپی پاسخ
++
++برای Migration شمارهٔ ۰۰۲۰، هر ۱۴۳ تست Django روی PostgreSQL 17.12 و هر ۱۶ تست Node موفق شدند. کنترل‌های Django، تطبیق Migrationها، TypeScript و ساخت تولیدی Vite نیز موفق بودند. Ruff نسخهٔ 0.14.14 با فرمان `ruff check backend` موفق بود. با قواعد پیش‌فرض نسخهٔ 0.17.6، شاخهٔ پایه ۱۲۰ و این نسخه ۱۱۸ ایراد گزارش کرد.
++
++در Chromium با Nginx، ASGI و ارائه‌دهندهٔ محلی کنترل‌شده، آزمون مرورگر متن کامل پاسخ را پس از کپی با مقدار ذخیره‌شده در پایگاه داده مقایسه کرد. چیدمان هزینه و گروه کپی و بازخورد در عرض‌های ۳۶۰ و ۱۴۴۰ پیکسل در جهت‌های RTL و LTR بررسی شد. آزمون همچنین انتخاب خودکار تنها مدل مجاز، رد درخواست با انتخاب قدیمی، حفظ پیش‌نویس، بازخوانی مجوزها، غیرفعال شدن ارسال و تولید مجدد، و کپی پاسخ قبلی پس از لغو دسترسی را پوشش داد. در این اجرا سرویس‌های آزمون به‌صورت فرایندهای محلی اجرا شدند. [دستور اجرای سناریو در Compose](../tests/browser/README.md)
+diff --git a/frontend/src/ChatComposer.tsx b/frontend/src/ChatComposer.tsx
+index 173a1dd..453b438 100644
+--- a/frontend/src/ChatComposer.tsx
++++ b/frontend/src/ChatComposer.tsx
+@@ -319,7 +319,7 @@ export function ChatComposer(
+         {props.exhausted
+           ? "اعتبار آزاد برای مدل انتخابی کافی نیست."
+           : !models.length && !props.modelsLoading
+-            ? "مدل فعالی در دسترس نیست. با مدیر سامانه تماس بگیرید."
++            ? "به هیچ مدل فعالی دسترسی ندارید. برای دریافت دسترسی با مدیر سامانه تماس بگیرید."
+             : processing
+               ? "پاسخ در حال دریافت است. می‌توانید گفتگوی دیگری را باز کنید."
+               : !reasoningReady
+diff --git a/frontend/src/MessageList.tsx b/frontend/src/MessageList.tsx
+index 3210a90..8d7f049 100644
+--- a/frontend/src/MessageList.tsx
++++ b/frontend/src/MessageList.tsx
+@@ -231,7 +231,7 @@ const ResponseCard = memo(function ResponseCard({
+           <ResponseBody m={m} />
+         </div>
+       </div>
+-      <footer>
++      <footer dir="rtl">
+         {question?.request_id &&
+           m.model_id &&
+           (m.id > 0 || m.started) &&
+@@ -254,35 +254,48 @@ const ResponseCard = memo(function ResponseCard({
+               <Square />
+             </button>
+           )}
+-        {m.content && <CopyButton text={m.content} label="کپی پاسخ" />}
+         <ResponseCost m={m} />
+-        {m.id > 0 && m.status !== "running" && (
+-          <div className="response-actions">
+-            {(["up", "down"] as const).map((value) => (
+-              <button
+-                key={value}
+-                className="icon"
+-                disabled={feedbackBusy}
+-                onClick={() => vote(value)}
+-                title={value === "up" ? "مفید بود" : "مفید نبود"}
+-                aria-label={value === "up" ? "مفید بود" : "مفید نبود"}
+-                aria-pressed={m.feedback === value}
+-              >
+-                {value === "up" ? <ThumbsUp /> : <ThumbsDown />}
+-              </button>
+-            ))}
+-            {question && m.model_id && (
++        <div className="response-actions">
++          {m.content && <CopyButton text={m.content} label="کپی پاسخ" />}
++          {m.id > 0 && m.status !== "running" && (
++            <>
++              {(["up", "down"] as const).map((value) => (
++                <button
++                  key={value}
++                  className="icon"
++                  disabled={feedbackBusy}
++                  onClick={() => vote(value)}
++                  title={value === "up" ? "مفید بود" : "مفید نبود"}
++                  aria-label={value === "up" ? "مفید بود" : "مفید نبود"}
++                  aria-pressed={m.feedback === value}
++                >
++                  {value === "up" ? <ThumbsUp /> : <ThumbsDown />}
++                </button>
++              ))}
++              {question && m.model_id && (
++                <button
++                  className="icon"
++                  title="عملیات پاسخ"
++                  aria-label="عملیات پاسخ"
++                  onClick={() => setOptions(true)}
++                >
++                  <Ellipsis />
++                </button>
++              )}
++            </>
++          )}
++          {retry &&
++            question &&
++            (m.status === "failed" || m.status === "cancelled") && (
+               <button
+-                className="icon"
+-                title="عملیات پاسخ"
+-                aria-label="عملیات پاسخ"
+-                onClick={() => setOptions(true)}
++                className="retry"
++                onClick={() => retry(question.content, m.model_id)}
+               >
+-                <Ellipsis />
++                <RotateCcw />
++                آماده‌سازی ارسال مجدد
+               </button>
+             )}
+-          </div>
+-        )}
++        </div>
+         {feedbackError && <small role="alert">{feedbackError}</small>}
+         {options && question && (
+           <Dialog title="عملیات پاسخ" onClose={() => setOptions(false)}>
+@@ -292,7 +305,7 @@ const ResponseCard = memo(function ResponseCard({
+                 دارد.
+               </p>
+               <button
+-                disabled={actions.locked}
++                disabled={actions.locked || !actions.canUseModel(m.model_id)}
+                 onClick={() => {
+                   setOptions(false);
+                   actions.save({
+@@ -310,17 +323,6 @@ const ResponseCard = memo(function ResponseCard({
+             </div>
+           </Dialog>
+         )}
+-        {retry &&
+-          question &&
+-          (m.status === "failed" || m.status === "cancelled") && (
+-            <button
+-              className="retry"
+-              onClick={() => retry(question.content, m.model_id)}
+-            >
+-              <RotateCcw />
+-              آماده‌سازی ارسال مجدد
+-            </button>
+-          )}
+       </footer>
+       {expanded && (
+         <Dialog
+diff --git a/frontend/src/UserTurn.tsx b/frontend/src/UserTurn.tsx
+index 273e57a..a597879 100644
+--- a/frontend/src/UserTurn.tsx
++++ b/frontend/src/UserTurn.tsx
+@@ -11,6 +11,7 @@ export type VersionActions = {
+   feedback: (id: number, value: "up" | "down" | "") => Promise<void>;
+   versions: Record<number, number[]>;
+   locked: boolean;
++  canUseModel: (id?: number | null) => boolean;
+   canUseSelection: boolean;
+   selectedNames: string;
+   save: (revision: Revision) => void;
+@@ -30,8 +31,10 @@ export function UserTurn({
+ }) {
+   const [draft, setDraft] = useState<string | null>(null);
+   const [useComposer, setUseComposer] = useState(false);
+-  const needsSingleModel = !actions.comparisonEnabled && replies.length > 1;
+-  const changeModels = needsSingleModel || useComposer;
++  const needsComposer =
++    (!actions.comparisonEnabled && replies.length > 1) ||
++    replies.some((reply) => !actions.canUseModel(reply.model_id));
++  const changeModels = needsComposer || useComposer;
+   const versions = actions.versions[question.id] ?? [question.id];
+   const index = versions.indexOf(question.id);
+   function arrow(label: string, target: number | undefined, older: boolean) {
+@@ -111,7 +114,7 @@ export function UserTurn({
+             onChange={(e) => setDraft(e.target.value)}
+             disabled={actions.locked}
+           />
+-          {!needsSingleModel && (
++          {!needsComposer && (
+             <label>
+               <input
+                 type="checkbox"
+@@ -124,7 +127,7 @@ export function UserTurn({
+                 : "استفاده از مدل و تنظیمات کادر ارسال"}
+             </label>
+           )}
+-          {needsSingleModel && (
++          {needsComposer && (
+             <small>این نسخه با مدل انتخابی کادر ارسال پاسخ می‌گیرد.</small>
+           )}
+           <small>
+diff --git a/frontend/src/Workspace.tsx b/frontend/src/Workspace.tsx
+index 7b2dd66..25f281c 100644
+--- a/frontend/src/Workspace.tsx
++++ b/frontend/src/Workspace.tsx
+@@ -26,7 +26,13 @@ import { ManageConversation, Sidebar } from "./Sidebar";
+ import { ThemeToggle } from "./ThemeToggle";
+ import { Thread, Welcome, Suggestions } from "./Thread";
+ import { applyCredit } from "./credit";
+-import { available, readPreferences, remember, type Mode } from "./preferences";
++import {
++  available,
++  reconcileSelection,
++  readPreferences,
++  remember,
++  type Mode,
++} from "./preferences";
+ import { Brand } from "./Brand";
+ import { downloadChat } from "./exportChat";
+ import type { User, Model, Conversation, Detail } from "./types";
+@@ -91,20 +97,6 @@ export function Workspace({
+     life.current = controller;
+     return () => controller.abort();
+   }, []);
+-  useEffect(() => {
+-    const controller = new AbortController();
+-    setModelsLoading(true);
+-    setModelError("");
+-    api<Model[]>("models/?catalog=1", "GET", undefined, controller.signal)
+-      .then(setModels)
+-      .catch((e) => {
+-        if (!controller.signal.aborted) setModelError(e.message);
+-      })
+-      .finally(() => {
+-        if (!controller.signal.aborted) setModelsLoading(false);
+-      });
+-    return () => controller.abort();
+-  }, [retryModels]);
+   useEffect(() => {
+     if (!mobile) setDrawer(false);
+   }, [mobile]);
+@@ -136,7 +128,10 @@ export function Workspace({
+   }, []);
+   useEffect(() => {
+     const refresh = () => {
+-      if (!document.hidden) void refreshUsage();
++      if (!document.hidden) {
++        void refreshUsage();
++        setRetryModels((v) => v + 1);
++      }
+     };
+     window.addEventListener("focus", refresh);
+     const timer = window.setInterval(refresh, 30000);
+@@ -154,8 +149,34 @@ export function Workspace({
+         ...p,
+         recent: [...new Set([...ids, ...p.recent])].slice(0, 6),
+       })),
++    () => setRetryModels((v) => v + 1),
+   );
+-  const { activeId, chat, messages } = chats;
++  const { activeId, chat, messages, reconcileModels } = chats;
++  useEffect(() => {
++    const controller = new AbortController();
++    setModelError("");
++    api<Model[]>("models/?catalog=1", "GET", undefined, controller.signal)
++      .then((catalog) => {
++        if (controller.signal.aborted) return;
++        const allowed = new Set(catalog.filter(available).map((m) => m.id));
++        reconcileModels(allowed);
++        setPrefs((p) => ({
++          ...p,
++          chat: reconcileSelection(p.chat, allowed) ?? [],
++          compare: reconcileSelection(p.compare, allowed, 2) ?? [],
++          recent: reconcileSelection(p.recent, allowed) ?? [],
++        }));
++        setModels(catalog);
++      })
++      .catch((e) => {
++        if (!controller.signal.aborted) setModelError(e.message);
++      })
++      .finally(() => {
++        if (!controller.signal.aborted) setModelsLoading(false);
++      });
++    return () => controller.abort();
++  }, [retryModels, reconcileModels]);
++
+   const chatError = chat.readError || chat.error;
+   const active = chat.detail ?? history.items.find((c) => c.id === activeId);
+   const processing = chats.busy(activeId);
+@@ -167,10 +188,11 @@ export function Workspace({
+     }
+     return ids;
+   }, [chat.detail?.messages]);
+-  const mode = comparisonEnabled
++  const usable = models.filter(available);
++  const canCompare = comparisonEnabled && usable.length >= 2;
++  const mode = canCompare
+     ? (chat.mode ?? (previousModels.length > 1 ? "compare" : "chat"))
+     : "chat";
+-  const usable = models.filter(available);
+   function choices(target: Mode) {
+     const local = target === "chat" ? chat.single : chat.selection;
+     if (local)
+@@ -362,8 +384,8 @@ export function Workspace({
+         ) : (
+           <>
+             <div className="chat-stage">
+-              {emptyStage && <Welcome comparisonEnabled={comparisonEnabled} />}
+-              {comparisonEnabled && (
++              {emptyStage && <Welcome comparisonEnabled={canCompare} />}
++              {canCompare && (
+                 <div
+                   className="mode-switch"
+                   role="group"
+@@ -402,6 +424,7 @@ export function Workspace({
+                     <MessageList
+                       actions={{
+                         comparisonEnabled,
++                        canUseModel: (id) => usable.some((m) => m.id === id),
+                         stopModel: async (request, model) => {
+                           await api(
+                             `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,
+diff --git a/frontend/src/api.ts b/frontend/src/api.ts
+index af5057a..839574b 100644
+--- a/frontend/src/api.ts
++++ b/frontend/src/api.ts
+@@ -1,3 +1,5 @@
++export class ModelAccessError extends Error {}
++
+ async function fetchPortal(path: string, init?: RequestInit) {
+   try {
+     return await fetch(path, init);
+@@ -35,10 +37,17 @@ export async function request(
+     body: body === undefined ? undefined : JSON.stringify(body),
+   });
+   if (!response.ok) {
+-    if (response.status === 401 || response.status === 403)
++    if (response.status === 401 || response.status === 403) {
++      const data = await response.json().catch(() => null);
++      if (
++        data?.code === "model_access_denied" &&
++        typeof data.detail === "string"
++      )
++        throw new ModelAccessError(data.detail);
+       throw new Error(
+         "دسترسی به این بخش ممکن نیست. اگر نشست شما پایان یافته است، صفحه را تازه کنید و دوباره وارد شوید.",
+       );
++    }
+     if (response.status >= 500 && response.status !== 504)
+       throw new Error("سامانه موقتاً در دسترس نیست. دوباره تلاش کنید.");
+     if (response.status === 504)
+diff --git a/frontend/src/preferences.ts b/frontend/src/preferences.ts
+index ed8e67d..94c6a2d 100644
+--- a/frontend/src/preferences.ts
++++ b/frontend/src/preferences.ts
+@@ -38,6 +38,20 @@ export function available(m: Model) {
+     m.output_price_per_million_rial != null
+   );
+ }
++// Keep an intentionally empty picker empty. A revoked selection falls back to defaults.
++export function reconcileSelection(
++  ids: number[] | undefined,
++  allowed: Set<number>,
++  minimum = 1,
++) {
++  if (!ids?.length) return ids;
++  const remaining = ids.filter((id) => allowed.has(id));
++  if (!remaining.length) return undefined;
++  if (ids.length >= minimum && remaining.length < minimum)
++    return [...new Set([...remaining, ...allowed])].slice(0, minimum);
++  return remaining;
++}
++
+ export function historyGroups(rows: Conversation[], now = new Date()) {
+   const day = (d: Date) =>
+     Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+diff --git a/frontend/src/style.css b/frontend/src/style.css
+index cf49784..0e8d5c3 100644
+--- a/frontend/src/style.css
++++ b/frontend/src/style.css
+@@ -1597,6 +1597,20 @@ dialog::backdrop {
+ .usage dd {
+   margin: 0;
+ }
++.response-actions .copy-action {
++  position: relative;
++}
++.response-actions .copy-action small {
++  position: absolute;
++  bottom: 100%;
++  inset-inline-end: 0;
++  width: max-content;
++  padding: 2px 6px;
++  border-radius: 4px;
++  background: var(--surface);
++  color: var(--muted);
++  border: 1px solid var(--line);
++}
+ .response-actions .icon {
+   width: 30px;
+   height: 34px;
+@@ -1767,9 +1781,6 @@ dialog::backdrop {
+ }
+ 
+ @container (max-width:580px) {
+-  .assistant footer .usage {
+-    flex: 1 1 135px;
+-  }
+   .assistant footer .response-actions {
+     margin-inline-start: auto;
+   }
+diff --git a/frontend/src/useChats.ts b/frontend/src/useChats.ts
+index e8210e8..5cb7d39 100644
+--- a/frontend/src/useChats.ts
++++ b/frontend/src/useChats.ts
+@@ -1,7 +1,8 @@
+ import { composeMessages, type LiveTurn } from "./composeMessages";
+ import type { Credit } from "./types";
+-import { useEffect, useRef, useState } from "react";
+-import { api } from "./api";
++import { useCallback, useEffect, useRef, useState } from "react";
++import { reconcileSelection } from "./preferences";
++import { api, ModelAccessError } from "./api";
+ import { ready, selectionFor } from "./reasoning";
+ import { streamChat } from "./stream";
+ import type { ChatEvent } from "./stream";
+@@ -113,6 +114,7 @@ export function useChats(
+   onSettled: () => void,
+   onCredit: (credit: Credit) => void,
+   onAccepted: (ids: number[]) => void,
++  onAccessDenied: () => void,
+ ) {
+   // Draft IDs are negative until POST /conversations/ allocates a database ID.
+   const [activeId, setActiveId] = useState(-1);
+@@ -139,6 +141,22 @@ export function useChats(
+     current.current = all;
+     setChats(all);
+   }
++  const reconcileModels = useCallback((allowed: Set<number>) => {
++    const next = { ...current.current };
++    for (const [id, chat] of Object.entries(next)) {
++      next[Number(id)] = {
++        ...chat,
++        single: reconcileSelection(chat.single, allowed),
++        selection: reconcileSelection(chat.selection, allowed, 2),
++        thinking: Object.fromEntries(
++          Object.entries(chat.thinking ?? {}).filter(([id]) =>
++            allowed.has(Number(id)),
++          ),
++        ),
++      };
++    }
++    replace(next);
++  }, []);
+   // Synchronous ref also guards two clicks before React's next render.
+   function edit(id: number, change: (chat: Chat) => Chat) {
+     replace({ ...current.current, [id]: change(current.current[id] ?? empty) });
+@@ -382,6 +400,7 @@ export function useChats(
+         },
+       );
+     } catch (e) {
++      if (e instanceof ModelAccessError) onAccessDenied();
+       if (!run.stopping)
+         edit(run.conversation, (c) => ({ ...c, error: errorMessage(e) }));
+     } finally {
+@@ -478,6 +497,7 @@ export function useChats(
+   });
+   return {
+     activeId,
++    reconcileModels,
+     chat,
+     messages,
+     busy,
+diff --git a/frontend/tests/workspace.test.mjs b/frontend/tests/workspace.test.mjs
+index 654c8ac..ed2ae82 100644
+--- a/frontend/tests/workspace.test.mjs
++++ b/frontend/tests/workspace.test.mjs
+@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
+ import {
+   historyGroups,
+   readPreferences,
++  reconcileSelection,
+   remember,
+ } from "../src/preferences.ts";
+ test("pins appear once, ahead of local calendar day groups", () => {
+@@ -62,3 +63,13 @@ test("legacy multi-model preferences leave only one candidate for the single-mod
+     delete globalThis.localStorage;
+   }
+ });
++
++test("revoked selections fall back while intentional empty and permitted choices survive", () => {
++  const allowed = new Set([7, 9]);
++  assert.equal(reconcileSelection([1], allowed), undefined);
++  assert.deepEqual(reconcileSelection([9, 2, 7], allowed), [9, 7]);
++  assert.deepEqual(reconcileSelection([9, 2], allowed, 2), [9, 7]);
++  assert.deepEqual(reconcileSelection([9], allowed, 2), [9]);
++  assert.deepEqual(reconcileSelection([], allowed), []);
++  assert.equal(reconcileSelection([9], new Set()), undefined);
++});
+diff --git a/tests/browser/gated_provider.py b/tests/browser/gated_provider.py
+index 88f5e9c..3f26134 100644
+--- a/tests/browser/gated_provider.py
++++ b/tests/browser/gated_provider.py
+@@ -154,7 +154,7 @@ class Provider(BaseHTTPRequestHandler):
+             if chat == "مقایسه Markdown":
+                 markdown = (
+                     "\n\n## نتیجه\n\n**پررنگ** و *تأکید*\n\n> نقل قول\n\n"
+-                    "1. مورد اول\n\n- مورد دوم\n\n---\n\n"
++                    "فرمول $x^2$\n\n1. مورد اول\n\n- مورد دوم\n\n---\n\n"
+                     "| الف | ب |\n|---|---|\n| ۱ | ۲ |\n\n"
+                     "```python\ndef hello(): return 1\n```\n\n"
+                     "[راهنما](https://example.org) [محلی](file:///example) "
+diff --git a/tests/browser/streaming.cjs b/tests/browser/streaming.cjs
+index 7332628..4fd9939 100644
+--- a/tests/browser/streaming.cjs
++++ b/tests/browser/streaming.cjs
+@@ -50,6 +50,7 @@ for model in ("fast", "slow", "failure"):
+         thinking_levels=["off","low","high","max"] if model=="fast" else (["brief","deep"] if model=="failure" else ["low","high","max"]),
+         thinking_budgets={"brief":64,"deep":256} if model=="failure" else {},
+         thinking_default="brief" if model=="failure" else "max", reasoning_policy="store")
++owner.account.allowed_models.set(conn.models.all())
+ `;
+ const checkAccounting = `
+ from portal.models import Account, Message
+@@ -170,6 +171,7 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
+     });
+     page.setDefaultTimeout(timeout);
+     const errors = [];
++    let expectedDenialUrl;
+     const estimates = [];
+     page.on("request", (req) => {
+       if (req.url().includes("/estimate/")) estimates.push(req.url());
+@@ -179,7 +181,8 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
+         m.type() === "error" &&
+         !(
+           m.text().includes("403 (Forbidden)") &&
+-          new URL(m.location().url || base).pathname === "/api/auth/me/"
++          (new URL(m.location().url || base).pathname === "/api/auth/me/" ||
++            m.location().url === expectedDenialUrl)
+         )
+       )
+         errors.push(m.text());
+@@ -639,6 +642,42 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
+       await page.evaluate(() => navigator.clipboard.readText()),
+       "def hello(): return 1",
+     );
++    const copyAnswer = rich.locator(".response-actions").getByTitle("کپی پاسخ");
++    const original = django(
++      `
++from portal.models import Message
++print(json.dumps(Message.objects.get(conversation__user__username=params["user"], conversation__title=params["title"], model__model_id="fast").content))`,
++      { title: D },
++    )
++      .trim()
++      .split("\n")
++      .at(-1);
++    await copyAnswer.click();
++    await rich.locator(".copy-action").getByText("کپی شد").waitFor();
++    assert.equal(
++      await page.evaluate(() => navigator.clipboard.readText()),
++      JSON.parse(original),
++    );
++    const viewport = page.viewportSize();
++    for (const width of [360, 1440]) {
++      await page.setViewportSize({ width, height: 900 });
++      for (const dir of ["ltr", "rtl"]) {
++        await page.evaluate((d) => (document.documentElement.dir = d), dir);
++        const copy = await copyAnswer.boundingBox();
++        const cost = await rich.locator(".response-cost").boundingBox();
++        assert.ok(
++          copy && cost && copy.x < cost.x,
++          `response actions at ${width}px ${dir}`,
++        );
++      }
++    }
++    await page.setViewportSize(viewport);
++    const down = rich.getByRole("button", { name: "مفید نبود", exact: true });
++    await down.click();
++    await until(
++      async () => (await down.getAttribute("aria-pressed")) === "true",
++      "dislike was not saved",
++    );
+     await rich.getByRole("button", { name: "مفید بود", exact: true }).click();
+     await until(
+       async () =>
+@@ -767,6 +806,8 @@ with override_settings(DISCOVERY_LOCAL_ORIGINS={conn.base_url.removesuffix("/v1"
+     assert sync_models(conn.pk)["added"] == 5
+ assert conn.models.filter(auto_thinking=True, enabled=True).count() == 0
+ conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_million_rial=0,output_price_per_million_rial=0)
++from portal.models import Account
++Account.objects.get(user__username=params["user"]).allowed_models.set(conn.models.all())
+ `);
+     await page.reload();
+     await page
+@@ -936,6 +977,65 @@ conn.models.filter(auto_thinking=True).update(enabled=True,input_price_per_milli
+       "archived replies missing",
+     );
+     assert.equal(await modeSwitch.count(), 0);
++    function setGrants(ids) {
++      django(
++        `
++from portal.models import Account, LanguageModel
++account = Account.objects.get(user__username=params["user"])
++account.allowed_models.set(LanguageModel.objects.filter(connection__name=params["user"],model_id__in=params["models"]))`,
++        { models: ids },
++      );
++    }
++    async function refreshCatalog() {
++      const updated = page.waitForResponse((r) =>
++        r.url().includes("/api/models/?catalog=1"),
++      );
++      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
++      await updated;
++    }
++    setGrants(["slow"]);
++    await refreshCatalog();
++    await page
++      .locator(".chips .chip")
++      .filter({ hasText: user + " slow" })
++      .waitFor();
++    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
++    assert.equal(await page.getByRole("radio").count(), 1);
++    assert.equal(await page.getByRole("radio").isChecked(), true);
++    await page.getByRole("button", { name: "انجام شد" }).click();
++    // Revoke server-side while the open picker still has its last catalog.
++    setGrants([]);
++    await page.locator("#prompt").fill("بدون مجوز");
++    const callsBeforeDenial = records.filter(
++      (r) => r.event === "started",
++    ).length;
++    const sent = page
++      .waitForRequest((r) => r.url().endsWith("/stream/"))
++      .then((r) => {
++        expectedDenialUrl = r.url();
++      });
++    const denied = page.waitForResponse((r) => r.url().endsWith("/stream/"));
++    await page.locator(".send").click();
++    await sent;
++    assert.equal((await denied).status(), 403);
++    await page
++      .getByRole("alert")
++      .getByText(/مدل مجاز دیگری انتخاب کنید/)
++      .waitFor();
++    assert.equal(
++      records.filter((r) => r.event === "started").length,
++      callsBeforeDenial,
++    );
++    await page.getByText(/به هیچ مدل فعالی دسترسی ندارید/).waitFor();
++    assert.equal(await page.locator("#prompt").inputValue(), "بدون مجوز");
++    assert.ok(await page.locator(".send").isDisabled());
++    await cards.first().getByTitle("عملیات پاسخ").click();
++    assert.ok(
++      await page.getByRole("button", { name: "تولید مجدد پاسخ" }).isDisabled(),
++    );
++    await page.keyboard.press("Escape");
++    await cards.first().getByTitle("کپی پاسخ").click();
++    await cards.first().locator(".copy-action").getByText("کپی شد").waitFor();
+     // Change only this disposable test account to exercise the real admin report.
+     django(`from django.contrib.auth.models import User
+ User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=True)`);
+-- 
+2.56.1
+

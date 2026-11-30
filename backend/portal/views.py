@@ -3,11 +3,13 @@ from datetime import timedelta
 
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
-from django.db.models import Q, Exists, OuterRef, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework import generics, permissions
@@ -17,11 +19,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .billing import balance
-from .branches import BranchState, UNSPECIFIED
+from .branches import UNSPECIFIED, BranchState
+from .model_access import accessible_models
 from .models import (
     Account,
     Conversation,
-    LanguageModel,
     Message,
     ModelUsage,
     SystemSettings,
@@ -34,8 +36,13 @@ from .serializers import (
     ModelSerializer,
     SendSerializer,
 )
-from .services import delete_conversation, request_cancel, reserve_turn, select_version
-from .services import request_model_cancel
+from .services import (
+    delete_conversation,
+    request_cancel,
+    request_model_cancel,
+    reserve_turn,
+    select_version,
+)
 from .streaming import EventStreamResponse, TurnStream, send_message
 
 
@@ -99,14 +106,13 @@ def health(request):
     return Response({"status": "ok"})
 
 
+@method_decorator(never_cache, name="dispatch")
 class Models(generics.ListAPIView):
     serializer_class = ModelSerializer
-    queryset = (
-        LanguageModel.objects.filter(enabled=True)
-        .select_related("connection")
-        .order_by("id")
-    )
     pagination_class = None
+
+    def get_queryset(self):
+        return accessible_models(self.request.user)
 
 
 class Conversations(generics.ListCreateAPIView):

@@ -72,6 +72,7 @@ class StreamHTTPTests(TransactionTestCase):
             )
             for name in ("fast", "medium", "slow")
         ]
+        self.user.account.allowed_models.set(self.models)
         self.chats = [
             Conversation.objects.create(user=self.user, title=letter)
             for letter in ("A", "B", "C")
@@ -498,6 +499,7 @@ class StreamHTTPTests(TransactionTestCase):
                 await SystemSettings.objects.filter(pk=1).aupdate(
                     enable_model_comparison=False
                 )
+                await self.user.account.allowed_models.aclear()
                 for model in reversed(self.models):
                     gates[model.pk].set()
                     event = await stream.until("delta")

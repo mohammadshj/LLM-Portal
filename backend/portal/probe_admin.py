@@ -60,7 +60,9 @@ def probe_view(admin, request, pk):
             ticket = request.POST["ticket"]
             plan = signing.loads(ticket, salt=salt, max_age=900)
             index = int(request.POST.get("step", "-1"))
-            data = advance(pk, plan, index, request.POST.get("consent") == "yes")
+            data = advance(
+                request.user, pk, plan, index, request.POST.get("consent") == "yes"
+            )
             ctx.update(
                 result=data["rows"],
                 finished=data.get("finished"),

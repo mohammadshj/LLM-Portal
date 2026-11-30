@@ -154,7 +154,7 @@ class Provider(BaseHTTPRequestHandler):
             if chat == "مقایسه Markdown":
                 markdown = (
                     "\n\n## نتیجه\n\n**پررنگ** و *تأکید*\n\n> نقل قول\n\n"
-                    "1. مورد اول\n\n- مورد دوم\n\n---\n\n"
+                    "فرمول $x^2$\n\n1. مورد اول\n\n- مورد دوم\n\n---\n\n"
                     "| الف | ب |\n|---|---|\n| ۱ | ۲ |\n\n"
                     "```python\ndef hello(): return 1\n```\n\n"
                     "[راهنما](https://example.org) [محلی](file:///example) "

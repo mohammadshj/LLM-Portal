@@ -11,6 +11,7 @@ export type VersionActions = {
   feedback: (id: number, value: "up" | "down" | "") => Promise<void>;
   versions: Record<number, number[]>;
   locked: boolean;
+  canUseModel: (id?: number | null) => boolean;
   canUseSelection: boolean;
   selectedNames: string;
   save: (revision: Revision) => void;
@@ -30,8 +31,10 @@ export function UserTurn({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [useComposer, setUseComposer] = useState(false);
-  const needsSingleModel = !actions.comparisonEnabled && replies.length > 1;
-  const changeModels = needsSingleModel || useComposer;
+  const needsComposer =
+    (!actions.comparisonEnabled && replies.length > 1) ||
+    replies.some((reply) => !actions.canUseModel(reply.model_id));
+  const changeModels = needsComposer || useComposer;
   const versions = actions.versions[question.id] ?? [question.id];
   const index = versions.indexOf(question.id);
   function arrow(label: string, target: number | undefined, older: boolean) {
@@ -111,7 +114,7 @@ export function UserTurn({
             onChange={(e) => setDraft(e.target.value)}
             disabled={actions.locked}
           />
-          {!needsSingleModel && (
+          {!needsComposer && (
             <label>
               <input
                 type="checkbox"
@@ -124,7 +127,7 @@ export function UserTurn({
                 : "استفاده از مدل و تنظیمات کادر ارسال"}
             </label>
           )}
-          {needsSingleModel && (
+          {needsComposer && (
             <small>این نسخه با مدل انتخابی کادر ارسال پاسخ می‌گیرد.</small>
           )}
           <small>

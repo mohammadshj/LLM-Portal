@@ -1,7 +1,8 @@
 import { composeMessages, type LiveTurn } from "./composeMessages";
 import type { Credit } from "./types";
-import { useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { reconcileSelection } from "./preferences";
+import { api, ModelAccessError } from "./api";
 import { ready, selectionFor } from "./reasoning";
 import { streamChat } from "./stream";
 import type { ChatEvent } from "./stream";
@@ -113,6 +114,7 @@ export function useChats(
   onSettled: () => void,
   onCredit: (credit: Credit) => void,
   onAccepted: (ids: number[]) => void,
+  onAccessDenied: () => void,
 ) {
   // Draft IDs are negative until POST /conversations/ allocates a database ID.
   const [activeId, setActiveId] = useState(-1);
@@ -139,6 +141,22 @@ export function useChats(
     current.current = all;
     setChats(all);
   }
+  const reconcileModels = useCallback((allowed: Set<number>) => {
+    const next = { ...current.current };
+    for (const [id, chat] of Object.entries(next)) {
+      next[Number(id)] = {
+        ...chat,
+        single: reconcileSelection(chat.single, allowed),
+        selection: reconcileSelection(chat.selection, allowed, 2),
+        thinking: Object.fromEntries(
+          Object.entries(chat.thinking ?? {}).filter(([id]) =>
+            allowed.has(Number(id)),
+          ),
+        ),
+      };
+    }
+    replace(next);
+  }, []);
   // Synchronous ref also guards two clicks before React's next render.
   function edit(id: number, change: (chat: Chat) => Chat) {
     replace({ ...current.current, [id]: change(current.current[id] ?? empty) });
@@ -382,6 +400,7 @@ export function useChats(
         },
       );
     } catch (e) {
+      if (e instanceof ModelAccessError) onAccessDenied();
       if (!run.stopping)
         edit(run.conversation, (c) => ({ ...c, error: errorMessage(e) }));
     } finally {
@@ -478,6 +497,7 @@ export function useChats(
   });
   return {
     activeId,
+    reconcileModels,
     chat,
     messages,
     busy,

@@ -1,0 +1,33 @@
+{
+  "id": "clinicalbert",
+  "slug": "clinicalbert",
+  "name": "ClinicalBERT",
+  "developer": "Emily Alsentzer و همکاران",
+  "releaseYear": 2019,
+  "aliases": [
+    "کلینیکال برت"
+  ],
+  "description": {
+    "fa": "مدل‌های بازنمایی متن بالینی Alsentzer و همکاران که با یادداشت‌های بالینی MIMIC-III آموزش دیده‌اند."
+  },
+  "category": [
+    "رمزگذار زیست‌پزشکی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [],
+  "links": {
+    "github": "https://github.com/EmilyAlsentzer/clinicalBERT",
+    "paper": "https://aclanthology.org/W19-1909/",
+    "huggingface": "https://huggingface.co/emilyalsentzer/Bio_ClinicalBERT"
+  },
+  "trainingData": [
+    "MIMIC-III"
+  ],
+  "versions": [
+    "Bio+Clinical BERT",
+    "Bio+Discharge Summary BERT"
+  ],
+  "clinicalApplications": [
+    "بازنمایی یادداشت‌های بالینی"
+  ]
+}

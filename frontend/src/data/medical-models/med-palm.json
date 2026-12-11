@@ -1,0 +1,33 @@
+{
+  "id": "med-palm",
+  "slug": "med-palm",
+  "name": "Med-PaLM",
+  "developer": "Google Research",
+  "releaseYear": 2022,
+  "aliases": [
+    "مد پالم",
+    "گوگل"
+  ],
+  "description": {
+    "fa": "مدلی از خانوادهٔ PaLM برای بررسی پاسخ‌گویی به پرسش‌های پزشکی در مجموعهٔ MultiMedQA."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی پژوهشی محدود",
+  "parameters": [
+    "540B"
+  ],
+  "links": {
+    "website": "https://sites.research.google/med-palm/",
+    "paper": "https://arxiv.org/abs/2212.13138"
+  },
+  "baseModel": "Flan-PaLM",
+  "trainingMethods": [
+    "Instruction prompt tuning"
+  ],
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "logo": "/medical/logos/google.png"
+}

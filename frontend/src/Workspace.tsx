@@ -281,7 +281,9 @@ export function Workspace({
         )
       ) : collapsed ? (
         <aside className="rail">
-          <Brand variant="icon" />
+          <a className="brand-home" href="/" aria-label="صفحه اصلی پورتال">
+            <Brand variant="icon" />
+          </a>
           <button
             className="icon"
             title="باز کردن نوار گفتگوها"

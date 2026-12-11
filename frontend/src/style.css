@@ -1799,3 +1799,5 @@ dialog::backdrop {
 .password-field:focus-within {
   border-color: var(--focus);
 }
+
+.brand-home { display: inline-flex; text-decoration: none; }

@@ -1,0 +1,43 @@
+{
+  "id": "alpacare",
+  "slug": "alpacare",
+  "name": "AlpaCare",
+  "developer": "گروه پژوهشی AlpaCare",
+  "releaseYear": 2023,
+  "aliases": [
+    "آلپاکر",
+    "آلپا کر"
+  ],
+  "description": {
+    "fa": "خانواده‌ای از مدل‌های پزشکی که با مجموعه‌ای از دستورها و پاسخ‌های پزشکی برای پیروی از درخواست کاربر تنظیم شده‌اند."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [
+    "7B",
+    "13B"
+  ],
+  "links": {
+    "github": "https://github.com/XZhang97666/AlpaCare",
+    "huggingface": "https://huggingface.co/xz97/AlpaCare-llama2-13b",
+    "paper": "https://arxiv.org/abs/2310.14558"
+  },
+  "logo": "/medical/logos/alpacare.webp",
+  "versions": [
+    "AlpaCare-LLaMA 7B / 13B",
+    "AlpaCare-LLaMA 2 7B / 13B"
+  ],
+  "baseModel": "LLaMA / LLaMA 2",
+  "trainingData": [
+    "MedInstruct-52k"
+  ],
+  "trainingMethods": [
+    "تنظیم نظارت‌شده با دستورهای پزشکی"
+  ],
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "license": "CC BY-NC 4.0 برای تغییرات وزن (weight diff)"
+}

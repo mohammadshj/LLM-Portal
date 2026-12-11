@@ -1,0 +1,33 @@
+{
+  "id": "biobert",
+  "slug": "biobert",
+  "name": "BioBERT",
+  "developer": "DMIS Lab",
+  "releaseYear": 2019,
+  "aliases": [
+    "بایوبرت",
+    "بایو برت"
+  ],
+  "description": {
+    "fa": "مدلی بر پایهٔ BERT برای بازنمایی متون زیست‌پزشکی، شناسایی موجودیت‌های نام‌دار و استخراج روابط."
+  },
+  "category": [
+    "رمزگذار زیست‌پزشکی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [],
+  "links": {
+    "github": "https://github.com/dmis-lab/biobert",
+    "paper": "https://doi.org/10.1093/bioinformatics/btz682",
+    "huggingface": "https://huggingface.co/dmis-lab/biobert-base-cased-v1.2"
+  },
+  "baseModel": "BERT",
+  "trainingData": [
+    "PubMed",
+    "PubMed Central"
+  ],
+  "clinicalApplications": [
+    "استخراج روابط زیست‌پزشکی",
+    "شناسایی موجودیت‌های نام‌دار"
+  ]
+}

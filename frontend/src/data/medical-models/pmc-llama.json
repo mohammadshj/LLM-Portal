@@ -1,0 +1,54 @@
+{
+  "id": "pmc-llama",
+  "slug": "pmc-llama",
+  "name": "PMC-LLaMA",
+  "developer": "Chaoyi Wu و همکاران",
+  "releaseYear": 2023,
+  "aliases": [
+    "پی ام سی لاما"
+  ],
+  "description": {
+    "fa": "خانوادهٔ مدل‌های زبانی پزشکی بر پایهٔ LLaMA با پیش‌آموزش روی منابع پزشکی و تنظیم نسخهٔ ۱۳ میلیاردپارامتری با دستورها."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [
+    "7B",
+    "13B"
+  ],
+  "links": {
+    "github": "https://github.com/chaoyi-wu/PMC-LLaMA",
+    "paper": "https://arxiv.org/abs/2304.14454",
+    "huggingface": "https://huggingface.co/axiong/PMC_LLaMA_13B"
+  },
+  "baseModel": "LLaMA",
+  "trainingData": [
+    "مقالات پزشکی",
+    "کتاب‌های پزشکی"
+  ],
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "USMLE",
+      "score": "56.36%",
+      "context": "PMC_LLaMA_13B · دقت در جدول QA Benchmark نویسندگان",
+      "source": "https://github.com/chaoyi-wu/PMC-LLaMA#qa-benchmark"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "56.04%",
+      "context": "PMC_LLaMA_13B · دقت در جدول QA Benchmark نویسندگان",
+      "source": "https://github.com/chaoyi-wu/PMC-LLaMA#qa-benchmark"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "77.9%",
+      "context": "PMC_LLaMA_13B · دقت در جدول QA Benchmark نویسندگان",
+      "source": "https://github.com/chaoyi-wu/PMC-LLaMA#qa-benchmark"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "med-palm-2",
+  "slug": "med-palm-2",
+  "name": "Med-PaLM 2",
+  "developer": "Google Research",
+  "releaseYear": 2023,
+  "aliases": [
+    "مد پالم ۲",
+    "گوگل"
+  ],
+  "description": {
+    "fa": "دومین نسل Med-PaLM که پژوهشگران آن را روی پرسش‌های چندگزینه‌ای و پاسخ‌های بلند پزشکی بررسی کرده‌اند."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی پژوهشی محدود",
+  "parameters": [],
+  "links": {
+    "website": "https://sites.research.google/med-palm/",
+    "paper": "https://arxiv.org/abs/2305.09617"
+  },
+  "baseModel": "PaLM 2",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "logo": "/medical/logos/google.png"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "med-gemini",
+  "slug": "med-gemini",
+  "name": "Med-Gemini",
+  "developer": "Google Research / Google DeepMind",
+  "releaseYear": 2024,
+  "aliases": [
+    "مد جمینای",
+    "گوگل",
+    "دیپ مایند"
+  ],
+  "description": {
+    "fa": "خانواده‌ای پژوهشی از مدل‌های چندوجهی مبتنی بر Gemini برای مطالعهٔ استدلال پزشکی و تحلیل اطلاعات بالینی."
+  },
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "دسترسی پژوهشی محدود",
+  "parameters": [],
+  "links": {
+    "paper": "https://arxiv.org/abs/2404.18416"
+  },
+  "baseModel": "Gemini",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی",
+    "تحلیل چندوجهی داده‌های پزشکی"
+  ],
+  "logo": "/medical/logos/google.png"
+}

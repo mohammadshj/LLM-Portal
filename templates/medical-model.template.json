@@ -1,0 +1,39 @@
+{
+  "id": "replace-with-stable-id",
+  "slug": "replace-with-url-slug",
+  "name": "نام مدل",
+  "developer": null,
+  "releaseYear": null,
+  "releaseDate": null,
+  "logo": null,
+  "description": {
+    "fa": null,
+    "en": null
+  },
+  "aliases": [],
+  "category": [],
+  "accessType": null,
+  "license": null,
+  "parameters": [],
+  "versions": [],
+  "baseModel": null,
+  "architecture": null,
+  "trainingData": [],
+  "trainingMethods": [],
+  "supportedLanguages": [],
+  "medicalSpecialties": [],
+  "clinicalApplications": [],
+  "capabilities": [],
+  "benchmarkResults": [],
+  "strengths": [],
+  "limitations": [],
+  "safetyConsiderations": [],
+  "clinicalValidation": null,
+  "references": [],
+  "links": {
+    "website": null,
+    "github": null,
+    "huggingface": null,
+    "paper": null
+  }
+}

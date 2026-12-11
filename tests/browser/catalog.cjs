@@ -1,0 +1,130 @@
+// Read-only public portal checks. Use the same Playwright installation as streaming.cjs.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const base = process.env.PORTAL_TEST_URL || "http://127.0.0.1:8080";
+const path = require("node:path");
+
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_BIN || undefined,
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1500, height: 846 },
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.text().includes("Content Security Policy")) errors.push(m.text());
+    });
+    async function visible(selector) {
+      await page.locator(selector).first().waitFor();
+    }
+    async function capture(name) {
+      if (process.env.PORTAL_SCREENSHOTS)
+        await page.screenshot({
+          path: path.join(process.env.PORTAL_SCREENSHOTS, name + ".png"),
+          fullPage: true,
+        });
+    }
+    await page.goto(base);
+    await visible(".feature-card");
+    assert.equal(await page.locator(".feature-card").count(), 4);
+    await page.evaluate(() => document.fonts.ready);
+    await capture("medical-home");
+    for (const name of ["مشاهده داده‌ها", "شروع ارزیابی"]) {
+      await page
+        .locator("button.feature-card")
+        .filter({ hasText: name })
+        .click();
+      await page.getByRole("dialog").getByText("به‌زودی").waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page
+      .getByRole("searchbox", { name: "جستجو در سایت" })
+      .fill("مدیترون");
+    await page.locator(".search-results a").first().click();
+    await page.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
+    await page.getByRole("link", { name: "بازگشت به فهرست مدل‌ها" }).click();
+    await visible(".model-card");
+    const count = await page.locator(".model-card").count();
+    const search = page.getByRole("searchbox", {
+      name: "جستجوی مدل یا توسعه‌دهنده",
+    });
+    await search.fill("مايكروسافت");
+    await page.getByRole("heading", { name: "BioGPT", exact: true }).waitFor();
+    await page.locator(".model-card").first().click();
+    await page.reload();
+    await page.getByRole("heading", { level: 1, name: "BioGPT" }).waitFor();
+    await page.getByRole("link", { name: "بازگشت به فهرست مدل‌ها" }).click();
+    assert.equal(await search.inputValue(), "مايكروسافت");
+    await search.fill("no-such-medical-model");
+    await page.getByRole("heading", { name: "مدلی پیدا نشد" }).waitFor();
+    await page.getByRole("button", { name: "نمایش همه مدل‌ها" }).click();
+    assert.equal(await page.locator(".model-card").count(), count);
+    await page.getByRole("button", { name: "فیلترهای بیشتر" }).click();
+    await page.getByLabel("تعداد پارامترها").selectOption("70B");
+    await page.getByRole("heading", { name: "Meditron" }).waitFor();
+    assert.equal(await page.locator(".model-card").count(), 1);
+    await page.goto(base + "/medical-models/unknown-model");
+    await page.getByRole("heading", { name: "صفحه پیدا نشد" }).waitFor();
+
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [320, 390, 768, 1024, 1500]) {
+        await page.setViewportSize({ width, height: 846 });
+        for (const route of [
+          "/",
+          "/medical-models",
+          "/medical-models/alpacare",
+          "/medical-models/pmc-llama",
+        ]) {
+          await page.goto(base + route);
+          await page
+            .locator(
+              'html[data-theme="' + colorScheme + '"] .portal-content h1',
+            )
+            .waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+            "Horizontal overflow at " + width + " " + route,
+          );
+          if (
+            width === 1500 &&
+            colorScheme === "light" &&
+            route === "/medical-models"
+          )
+            await capture("medical-catalog");
+          if (
+            width === 1500 &&
+            colorScheme === "light" &&
+            route === "/medical-models/alpacare"
+          )
+            await capture("medical-detail");
+          if (width === 390 && route === "/")
+            await capture("medical-mobile-" + colorScheme);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base);
+    await page.getByRole("button", { name: "باز کردن منوی پورتال" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("link", { name: "گفتگو با مدل‌ها" })
+      .click();
+    await page.getByRole("heading", { name: "ورود به پورتال" }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log(
+      "Public routes, search, filters, source detail, navigation and responsive themes passed.",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

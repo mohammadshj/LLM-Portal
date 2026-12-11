@@ -1,0 +1,33 @@
+{
+  "id": "biogpt",
+  "slug": "biogpt",
+  "name": "BioGPT",
+  "developer": "Microsoft Research",
+  "releaseYear": 2022,
+  "aliases": [
+    "بایو جی پی تی",
+    "مایکروسافت"
+  ],
+  "description": {
+    "fa": "مدل مولد برای استخراج اطلاعات از متون زیست‌پزشکی و تولید متن در همین حوزه."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [],
+  "links": {
+    "github": "https://github.com/microsoft/BioGPT",
+    "huggingface": "https://huggingface.co/microsoft/biogpt",
+    "paper": "https://doi.org/10.1093/bib/bbac409"
+  },
+  "versions": [
+    "BioGPT",
+    "BioGPT-Large"
+  ],
+  "clinicalApplications": [
+    "استخراج روابط زیست‌پزشکی",
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "logo": "/medical/logos/microsoft.png"
+}

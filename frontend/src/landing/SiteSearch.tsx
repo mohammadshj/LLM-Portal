@@ -1,0 +1,91 @@
+import { useId, useState } from "react";
+import { ArrowUpLeft, Search } from "lucide-react";
+import { models } from "../catalog/data";
+import { matches, normalize } from "../catalog/search";
+import { navigation } from "./navigation";
+
+export function SiteSearch({ notice }: { notice: (title: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const pages = navigation.filter((p) =>
+    normalize(p.title).includes(normalize(query)),
+  );
+  const hits = models.filter((m) => matches(m, query));
+  const results = [
+    ...pages,
+    ...hits.map((m) => ({ title: m.name, href: "/medical-models/" + m.slug })),
+  ];
+  return (
+    <form
+      className="site-search"
+      role="search"
+      aria-label="جستجو در سایت"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!query.trim()) return;
+        if (results.length === 1) {
+          const first = results[0];
+          if (first.href) location.assign(first.href);
+          else {
+            setOpen(false);
+            notice(first.title);
+          }
+        } else
+          location.assign(
+            "/medical-models?q=" + encodeURIComponent(query.trim()),
+          );
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <input
+        type="search"
+        dir="auto"
+        aria-label="جستجو در سایت"
+        value={query}
+        placeholder="جستجو در سایت…"
+        aria-controls={open && query.trim() ? id : undefined}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          setOpen(true);
+          setQuery(e.target.value);
+        }}
+      />
+      <button aria-label="جستجو">
+        <Search />
+      </button>
+      {open && query.trim() && (
+        <div className="search-results" id={id}>
+          {results.length ? (
+            results.slice(0, 7).map((r) =>
+              r.href ? (
+                <a key={r.href} href={r.href}>
+                  <bdi>{r.title}</bdi>
+                  <ArrowUpLeft />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  key={r.title}
+                  onClick={() => {
+                    setOpen(false);
+                    notice(r.title);
+                  }}
+                >
+                  {r.title}
+                </button>
+              ),
+            )
+          ) : (
+            <p role="status">نتیجه‌ای پیدا نشد.</p>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}

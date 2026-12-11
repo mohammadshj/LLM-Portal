@@ -1,0 +1,32 @@
+{
+  "id": "biomistral",
+  "slug": "biomistral",
+  "name": "BioMistral",
+  "developer": "تیم BioMistral",
+  "releaseYear": 2024,
+  "aliases": [
+    "بایومیسترال"
+  ],
+  "description": {
+    "fa": "مدل هفت‌میلیاردپارامتری بر پایهٔ Mistral که با متن مقالات دسترسی‌آزاد PubMed Central پیش‌آموزش تکمیلی دیده است."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [
+    "7B"
+  ],
+  "links": {
+    "github": "https://github.com/BioMistral/BioMistral",
+    "paper": "https://arxiv.org/abs/2402.10373",
+    "huggingface": "https://huggingface.co/BioMistral/BioMistral-7B"
+  },
+  "baseModel": "Mistral-7B-Instruct-v0.1",
+  "trainingData": [
+    "PubMed Central Open Access"
+  ],
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ]
+}

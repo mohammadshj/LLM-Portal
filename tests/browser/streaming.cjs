@@ -188,7 +188,7 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
         errors.push(m.text());
     });
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(base);
+    await page.goto(base + "/chat");
     await page.getByLabel("نام کاربری", { exact: true }).waitFor();
     const themeSelect = page.getByRole("combobox", { name: "حالت نمایش" });
     await themeSelect.selectOption("dark");
@@ -223,6 +223,9 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
     };
     await page.locator(".hero").waitFor();
     await page.evaluate(() => document.fonts.ready);
+    await page.getByRole("link", { name: "صفحه اصلی پورتال" }).click();
+    await page.getByRole("link", { name: user, exact: true }).click();
+    await page.locator(".hero").waitFor();
     await capture("workspace");
     const modeSwitch = page.getByRole("group", { name: "حالت گفتگو" });
     async function refreshComparison(enabled) {
@@ -764,7 +767,7 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
     try {
       const phone = await touch.newPage();
       phone.on("pageerror", (e) => errors.push(e.message));
-      await phone.goto(base);
+      await phone.goto(base + "/chat");
       const draft = phone.getByLabel("پیام شما", { exact: true });
       await draft.fill("خط اول");
       await draft.press("Enter");

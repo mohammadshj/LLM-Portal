@@ -1,0 +1,53 @@
+{
+  "id": "meditron",
+  "slug": "meditron",
+  "name": "Meditron",
+  "developer": "EPFL LLM Team",
+  "releaseYear": 2023,
+  "aliases": [
+    "مدیترون",
+    "مدی ترون",
+    "پلی‌تکنیک لوزان"
+  ],
+  "description": {
+    "fa": "خانواده‌ای از مدل‌های مولد مبتنی بر Llama 2 که پیش‌آموزش آن‌ها با مقالات پزشکی و راهنماهای بالینی ادامه یافته است."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [
+    "7B",
+    "70B"
+  ],
+  "links": {
+    "github": "https://github.com/epfLLM/meditron",
+    "huggingface": "https://huggingface.co/epfl-llm/meditron-70b",
+    "paper": "https://arxiv.org/abs/2311.16079"
+  },
+  "logo": "/medical/logos/meditron.webp",
+  "versions": [
+    "Meditron-7B",
+    "Meditron-70B"
+  ],
+  "baseModel": "Llama 2",
+  "architecture": "Decoder-only Transformer",
+  "trainingData": [
+    "مقالات و چکیده‌های PubMed",
+    "راهنماهای بالینی",
+    "متون عمومی"
+  ],
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش"
+  ],
+  "supportedLanguages": [
+    "عمدتاً انگلیسی"
+  ],
+  "license": "Llama 2 Community License",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "safetyConsiderations": [
+    "توسعه‌دهندگان استفادهٔ بالینی را منوط به سازگارسازی با کاربرد مشخص و آزمون‌های بیشتر می‌دانند."
+  ]
+}

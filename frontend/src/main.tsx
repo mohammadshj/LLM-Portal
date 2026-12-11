@@ -2,6 +2,7 @@ import { StrictMode, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, refreshCsrf } from "./api";
 import "./style.css";
+import { PublicPortal } from "./landing/PublicPortal";
 
 import type { User } from "./types";
 import { Brand } from "./ui";
@@ -46,6 +47,19 @@ function App() {
       setBusy(false);
     }
   }
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  const legacyReport =
+    path === "/" && new URLSearchParams(location.search).has("billing");
+  if (path !== "/chat" && !legacyReport)
+    return (
+      <PublicPortal
+        path={path}
+        user={user}
+        loading={loading}
+        theme={theme}
+        toggle={toggle}
+      />
+    );
   if (loading)
     return (
       <main className="login">
@@ -58,6 +72,7 @@ function App() {
         <div className="login-shell">
           <section className="login-card">
             <div className="login-toolbar">
+              <a href="/">صفحه اصلی</a>
               <ThemeSettings choice={choice} select={select} />
             </div>
             <Brand variant="login" />

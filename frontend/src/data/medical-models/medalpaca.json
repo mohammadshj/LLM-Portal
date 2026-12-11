@@ -1,0 +1,31 @@
+{
+  "id": "medalpaca",
+  "slug": "medalpaca",
+  "name": "MedAlpaca",
+  "developer": "تیم MedAlpaca",
+  "releaseYear": 2023,
+  "aliases": [
+    "مدآلپاکا"
+  ],
+  "description": {
+    "fa": "مدل‌های تنظیم‌شده برای گفتگو و پاسخ به پرسش‌های پزشکی با داده‌هایی مانند فلش‌کارت، ویکی و مکالمات پزشکی."
+  },
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "parameters": [
+    "7B",
+    "13B"
+  ],
+  "links": {
+    "github": "https://github.com/kbressem/medAlpaca",
+    "paper": "https://arxiv.org/abs/2304.08247",
+    "huggingface": "https://huggingface.co/medalpaca/medalpaca-7b"
+  },
+  "baseModel": "LLaMA",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی",
+    "گفتگوی پزشکی"
+  ]
+}

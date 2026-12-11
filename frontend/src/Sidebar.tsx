@@ -75,7 +75,9 @@ export function Sidebar({
   return (
     <aside className="sidebar" aria-label="نوار گفتگوها">
       <div className="brand-row">
-        <Brand />
+        <a className="brand-home" href="/" aria-label="صفحه اصلی پورتال">
+          <Brand />
+        </a>
         {onCollapse && (
           <button
             className="icon"

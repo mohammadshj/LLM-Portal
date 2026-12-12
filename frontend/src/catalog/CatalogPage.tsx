@@ -28,11 +28,14 @@ export function ModelLogo({ model }: { model: MedicalModel }) {
 function ModelCard({ model, query }: { model: MedicalModel; query: string }) {
   const summary = model.description.fa || model.description.en;
   return (
-    <a className="model-card" href={"/medical-models/" + model.slug + query}>
+    <a
+      className="panel model-card"
+      href={"/medical-models/" + model.slug + query}
+    >
       <div className="model-card-top">
         <ModelLogo model={model} />
         {model.releaseYear && (
-          <span>
+          <span className="model-year">
             <CalendarDays />
             {model.releaseYear.toLocaleString("fa-IR", { useGrouping: false })}
           </span>
@@ -112,14 +115,17 @@ export function CatalogPage() {
   return (
     <>
       <div className="catalog-heading">
-        <span className="heading-icon">
+        <span className="welcome-mark">
           <Layers3 />
         </span>
         <h1>معرفی مدل‌های زبانی بزرگ حوزه پزشکی</h1>
       </div>
-      <section className="catalog-tools" aria-label="جستجو و فیلتر مدل‌ها">
+      <section
+        className="panel catalog-tools"
+        aria-label="جستجو و فیلتر مدل‌ها"
+      >
         <div className="catalog-tool-row">
-          <label className="catalog-search">
+          <label className="search catalog-search">
             <Search />
             <input
               type="search"
@@ -175,7 +181,7 @@ export function CatalogPage() {
           ))}
         </div>
       ) : (
-        <div className="catalog-empty">
+        <div className="panel catalog-empty">
           <Search />
           <h2>مدلی پیدا نشد</h2>
           <p>عبارت جستجو یا فیلترهای انتخابی را تغییر دهید.</p>

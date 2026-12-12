@@ -9,7 +9,9 @@ export default defineConfig({
         order: "pre",
         handler: (html) =>
           html
-            .replace("%PORTAL_NAME%", brand.product)
+            .replaceAll("%PORTAL_NAME%", brand.product)
+            .replace("%PORTAL_SUBTITLE%", brand.subtitle)
+            .replaceAll("%PORTAL_ORGANIZATION%", brand.organization)
             .replace("%PORTAL_ICON%", brand.symbol),
       },
     },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Menu, UserRound } from "lucide-react";
-import { Dialog, useMedia } from "../ui";
+import { Brand, Dialog, useMedia } from "../ui";
 import { ThemeToggle } from "../ThemeToggle";
 import type { User } from "../types";
 import brand from "../../public/brand/settings.json";
@@ -27,7 +27,7 @@ export function PublicPortal({
 }) {
   const [notice, setNotice] = useState("");
   const [drawer, setDrawer] = useState(false);
-  const compact = useMedia("(max-width: 860px)");
+  const compact = useMedia("(max-width: 900px)");
   const home = path === "/",
     catalog = path === "/medical-models";
   const model = models.find((m) => path === "/medical-models/" + m.slug);
@@ -37,59 +37,65 @@ export function PublicPortal({
       ? "مدل‌های زبانی پزشکی"
       : model?.name || "صفحه پیدا نشد";
   useEffect(() => {
-    document.title = pageTitle + " | احیا درمان هوشمند";
+    document.title = pageTitle + " | " + brand.organization;
   }, [pageTitle]);
-  const nav = (
-    <div className="portal-rail">
-      <a className="portal-brand" href="/">
-        <img src={"/brand/" + brand.symbol} alt="" />
-        احیا درمان هوشمند
-      </a>
-      <nav aria-label="بخش‌های پورتال">
+  const sidebar = (
+    <aside className="sidebar portal-sidebar">
+      <div className="brand-row">
+        <a className="brand-home" href="/" aria-label="صفحه اصلی پورتال">
+          <Brand />
+        </a>
+      </div>
+      <nav className="portal-nav" aria-label="بخش‌های پورتال">
         {navigation.map(({ title, icon: Icon, href }) => {
           const current =
             href === "/"
               ? home
               : href === "/medical-models" && (catalog || !!model);
+          const label = (
+            <>
+              <Icon />
+              {title}
+            </>
+          );
           return href ? (
             <a
               key={title}
+              className={current ? "history-row current" : "history-row"}
               aria-current={current ? "page" : undefined}
               href={href}
             >
-              <Icon />
-              {title}
+              {label}
             </a>
           ) : (
             <button
               key={title}
+              className="history-row"
               onClick={() => {
                 setDrawer(false);
                 setNotice(title);
               }}
             >
-              <Icon />
-              {title}
+              {label}
             </button>
           );
         })}
       </nav>
-      <div className="rail-art" aria-hidden="true" />
-    </div>
+    </aside>
   );
   return (
-    <div className="medical-portal">
+    <div className="app medical-portal">
       <a className="portal-skip" href="#portal-content">
         رفتن به محتوای اصلی
       </a>
-      {!compact && <aside className="portal-sidebar">{nav}</aside>}
+      {!compact && sidebar}
       {drawer && compact && (
         <Dialog drawer title="منوی پورتال" onClose={() => setDrawer(false)}>
-          {nav}
+          {sidebar}
         </Dialog>
       )}
-      <div className="portal-main">
-        <header className="portal-bar">
+      <div className="workspace">
+        <header className="workspace-head portal-bar">
           {compact && (
             <button
               className="icon"
@@ -100,9 +106,9 @@ export function PublicPortal({
             </button>
           )}
           <SiteSearch notice={setNotice} />
-          <div className="portal-account">
+          <div className="header-actions">
             <ThemeToggle theme={theme} toggle={toggle} />
-            <a className="account-link" href="/chat">
+            <a className="button account-link" href="/chat">
               <UserRound />
               <bdi>
                 {user?.username || (loading ? "حساب کاربری" : "ورود به حساب")}

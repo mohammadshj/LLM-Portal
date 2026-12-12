@@ -8,7 +8,7 @@ export function normalize(value: string) {
     .replace(/ك/g, "ک")
     .replace(/[\u064b-\u065f]/g, "")
     .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
-    .replace(/[\s\u200c\u200d_-]+/g, "");
+    .replace(/[\s\u200c-\u200d_-]+/g, "");
 }
 export function matches(model: MedicalModel, query: string) {
   const fields = [

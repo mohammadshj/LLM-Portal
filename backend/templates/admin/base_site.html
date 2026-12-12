@@ -1,11 +1,12 @@
 {% extends "admin/base_site.html" %}
 {% load static %}
+{% block title %}{{ block.super }} | {{ portal_brand.organization }}{% endblock %}
 {% block branding %}
 <div id="site-name">
   <a href="{% url 'admin:index' %}" class="portal-admin-brand">
     <img class="light-logo" src="{% static 'brand/' %}{{ portal_brand.symbol }}" height="32" alt="">
     <img class="dark-logo" src="{% static 'brand/' %}{{ portal_brand.symbolDark }}" height="32" alt="">
-    {{ portal_brand.product }} · مدیریت سامانه
+    {{ portal_brand.product }} · {{ portal_brand.organization }} · مدیریت سامانه
   </a>
 </div>
 {% endblock %}

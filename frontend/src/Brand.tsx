@@ -12,18 +12,18 @@ export function Brand({
         <img
           className="light-logo"
           src={"/brand/" + (full ? brand.signature : brand.symbol)}
-          alt={variant === "icon" ? brand.product : ""}
+          alt={variant === "icon" ? brand.organization : ""}
         />
         <img
           className="dark-logo"
           src={"/brand/" + (full ? brand.signatureDark : brand.symbolDark)}
-          alt={variant === "icon" ? brand.product : ""}
+          alt={variant === "icon" ? brand.organization : ""}
         />
       </span>
       {variant !== "icon" && (
         <div>
           <strong dir="ltr">{brand.product}</strong>
-          <small>{brand.subtitle}</small>
+          <small>{brand.organization}</small>
         </div>
       )}
     </div>

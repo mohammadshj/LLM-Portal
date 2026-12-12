@@ -18,7 +18,7 @@ export function SiteSearch({ notice }: { notice: (title: string) => void }) {
   ];
   return (
     <form
-      className="site-search"
+      className="search site-search"
       role="search"
       aria-label="جستجو در سایت"
       onSubmit={(e) => {
@@ -43,6 +43,9 @@ export function SiteSearch({ notice }: { notice: (title: string) => void }) {
         if (e.key === "Escape") setOpen(false);
       }}
     >
+      <button className="icon" aria-label="جستجو">
+        <Search />
+      </button>
       <input
         type="search"
         dir="auto"
@@ -56,9 +59,6 @@ export function SiteSearch({ notice }: { notice: (title: string) => void }) {
           setQuery(e.target.value);
         }}
       />
-      <button aria-label="جستجو">
-        <Search />
-      </button>
       {open && query.trim() && (
         <div className="search-results" id={id}>
           {results.length ? (

@@ -6,22 +6,8 @@
 }
 .catalog-heading h1 {
   line-height: 1.5;
-  font-size: clamp(24px, 2.4vw, 38px);
-  font-weight: 850;
-}
-.heading-icon svg {
-  width: 30px;
-  height: 30px;
-}
-.catalog-tools,
-.model-card,
-.catalog-section,
-.model-banner,
-.catalog-empty {
-  background: var(--surface);
-  border: 1px solid var(--rose-line);
-  border-radius: 15px;
-  box-shadow: var(--portal-shadow);
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 720;
 }
 .catalog-tools {
   padding: 14px;
@@ -39,27 +25,21 @@
 .extra-filters[hidden] {
   display: none;
 }
-.catalog-search,
 .catalog-select {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 9px;
   padding: 4px 10px;
+  flex: 1 1 130px;
+  font-size: 13px;
 }
 .catalog-search {
   flex: 2 1 210px;
 }
-.catalog-search input[type="search"] {
-  border: none;
-  padding: 5px 0;
-  width: 100%;
-  background: transparent;
-}
-.catalog-select {
-  flex: 1 1 130px;
-  font-size: 13px;
+.catalog-search input:placeholder-shown {
+  direction: rtl;
 }
 .catalog-select span {
   color: var(--muted);
@@ -75,9 +55,9 @@
   background: var(--surface);
 }
 .filter-toggle {
-  background: var(--tint);
-  border-color: var(--rose-line);
-  color: var(--rose);
+  background: var(--wash);
+  border-color: var(--line);
+  color: var(--accent);
   font-size: 13px;
 }
 .results-bar {
@@ -90,7 +70,7 @@
   color: var(--muted);
 }
 .results-bar strong {
-  color: var(--rose);
+  color: var(--accent);
   font-size: 17px;
 }
 .results-bar label {
@@ -98,7 +78,7 @@
 }
 .results-bar button {
   border: none;
-  color: var(--rose);
+  color: var(--accent);
   background: transparent;
 }
 .model-grid {
@@ -115,7 +95,7 @@
   overflow-wrap: anywhere;
 }
 .model-card:hover {
-  border-color: var(--rose);
+  border-color: var(--accent);
 }
 .model-card-top {
   display: flex;
@@ -125,14 +105,14 @@
   margin-bottom: 11px;
   min-height: 45px;
 }
-.model-card-top > span:last-child:not(:first-child) {
+.model-year {
   display: inline-flex;
   gap: 5px;
   align-items: center;
   color: var(--muted);
   font-size: 13px;
 }
-.model-card-top > span svg {
+.model-year svg {
   width: 16px;
 }
 .model-symbol,
@@ -145,16 +125,15 @@
 .model-symbol {
   width: 44px;
   height: 44px;
-  background: var(--tint);
-  color: var(--rose);
+  background: var(--wash);
+  color: var(--accent);
 }
-.model-card-top .model-symbol svg,
 .model-symbol svg {
   width: 27px;
   height: 27px;
 }
 .model-logo {
-  background: #fff;
+  background: var(--logo-paper);
   padding: 5px 8px;
 }
 .model-logo img {
@@ -164,8 +143,7 @@
 }
 .model-card h2,
 .model-banner h1 {
-  font-family: Vazirmatn, system-ui, sans-serif;
-  font-weight: 850;
+  font-weight: 720;
 }
 .model-developer,
 .model-summary {
@@ -183,7 +161,7 @@
   margin: auto 0 14px;
 }
 .model-tags bdi {
-  border: 1px solid var(--rose-line);
+  border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 11px;
   padding: 1px 6px;
@@ -193,12 +171,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--rose);
+  color: var(--accent);
   font-weight: 650;
   font-size: 14px;
 }
 .model-action {
-  border-top: 1px solid var(--rose-line);
+  border-top: 1px solid var(--line);
   padding-top: 9px;
   justify-content: space-between;
 }
@@ -209,7 +187,7 @@
 .catalog-empty > svg {
   width: 33px;
   height: 33px;
-  color: var(--rose);
+  color: var(--accent);
 }
 .catalog-empty p {
   margin: 8px 0 16px;
@@ -239,7 +217,6 @@
   gap: 16px;
   padding: 22px;
   margin-bottom: 14px;
-  background: linear-gradient(120deg, var(--tint), var(--surface) 65%);
 }
 .model-banner h1 {
   font-size: clamp(28px, 3vw, 46px);
@@ -251,9 +228,6 @@
 }
 .model-banner button {
   margin-inline-start: auto;
-  background: var(--rose-solid);
-  color: white;
-  border: none;
 }
 .model-detail {
   overflow-wrap: anywhere;
@@ -271,7 +245,7 @@
   display: block;
   width: 30px;
   height: 3px;
-  background: var(--rose);
+  background: var(--accent);
   margin-top: 3px;
 }
 .spec-grid {
@@ -288,7 +262,7 @@
 .model-specs > div {
   display: grid;
   grid-template-columns: minmax(80px, 33%) 1fr;
-  border-top: 1px solid var(--rose-line);
+  border-top: 1px solid var(--line);
   padding: 7px 0;
   gap: 8px;
 }
@@ -310,7 +284,7 @@
 }
 .published-scores > div {
   flex: 1 1 150px;
-  background: var(--tint);
+  background: var(--wash);
   border-radius: 10px;
   padding: 10px;
   text-align: center;
@@ -328,10 +302,10 @@
   align-items: center;
   gap: 7px;
   font-size: 14px;
-  color: var(--rose);
+  color: var(--accent);
 }
 .source-links a {
-  border: 1px solid var(--rose-line);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 6px 10px;
 }
@@ -368,15 +342,22 @@
   }
 }
 @media print {
-  .medical-portal {
+  .medical-portal,
+  .medical-portal .workspace,
+  .medical-portal .portal-content {
     display: block;
+    overflow: visible;
+    height: auto;
+    container-type: normal;
+  }
+  .medical-portal {
     background: white;
     color: black;
     --surface: white;
-    --rose: #922443;
+    --accent: #922443;
     --muted: #444;
-    --rose-line: #ddd;
-    --tint: #fff;
+    --line: #ddd;
+    --wash: #fff;
     --ink: black;
   }
   .portal-sidebar,
@@ -386,7 +367,7 @@
   .catalog-crumbs {
     display: none;
   }
-  .portal-content {
+  .medical-portal .portal-content {
     padding: 0;
   }
   .catalog-section,
@@ -394,7 +375,4 @@
     break-inside: avoid;
     box-shadow: none;
   }
-}
-.model-banner button:hover:not(:disabled) {
-  background: #98213c;
 }

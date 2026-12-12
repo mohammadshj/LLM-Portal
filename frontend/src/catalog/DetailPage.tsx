@@ -13,7 +13,7 @@ function Specs({ title, rows }: { title: string; rows: Row[] }) {
   const filled = rows.filter(([, v]) => v?.length);
   if (!filled.length) return null;
   return (
-    <section className="catalog-section">
+    <section className="panel catalog-section">
       <h2>{title}</h2>
       <dl className="model-specs">
         {filled.map(([label, value]) => (
@@ -46,11 +46,11 @@ function External({
 }
 export function MissingPage() {
   return (
-    <div className="catalog-empty">
+    <div className="panel catalog-empty">
       <BookOpen />
       <h1>صفحه پیدا نشد</h1>
       <p>نشانی را بررسی کنید یا به فهرست مدل‌ها بازگردید.</p>
-      <a className="portal-cta" href="/medical-models">
+      <a className="button primary" href="/medical-models">
         بازگشت به فهرست مدل‌ها <ArrowRight />
       </a>
     </div>
@@ -74,7 +74,7 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
         <ArrowRight />
         بازگشت به فهرست مدل‌ها
       </a>
-      <header className="model-banner">
+      <header className="panel model-banner">
         <ModelLogo model={m} />
         <div>
           <h1>
@@ -86,13 +86,13 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
             </p>
           )}
         </div>
-        <button onClick={() => window.print()}>
+        <button className="primary" onClick={() => window.print()}>
           <FileDown />
           چاپ / ذخیره PDF
         </button>
       </header>
       {(m.description.fa || m.description.en) && (
-        <section className="catalog-section">
+        <section className="panel catalog-section">
           <h2>معرفی مدل</h2>
           {m.description.fa && <p>{m.description.fa}</p>}
           {m.description.en && (
@@ -137,7 +137,7 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
         ]}
       />
       {!!m.benchmarkResults.length && (
-        <section className="catalog-section">
+        <section className="panel catalog-section">
           <h2>نتایج ارزیابی منتشرشده</h2>
           <div className="published-scores">
             {m.benchmarkResults.map((r, i) => (
@@ -160,7 +160,7 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
         ]}
       />
       {(links.length > 0 || m.references.length > 0) && (
-        <section className="catalog-section">
+        <section className="panel catalog-section">
           <h2>منابع و دسترسی‌ها</h2>
           <div className="source-links">
             {links.map((k) => (

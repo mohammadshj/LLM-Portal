@@ -1,6 +1,7 @@
 // Read-only public portal checks. Use the same Playwright installation as streaming.cjs.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
+const brand = require("../../frontend/public/brand/settings.json");
 const base = process.env.PORTAL_TEST_URL || "http://127.0.0.1:8080";
 const path = require("node:path");
 
@@ -32,6 +33,21 @@ const path = require("node:path");
     assert.equal(await page.locator(".feature-card").count(), 4);
     await page.evaluate(() => document.fonts.ready);
     await capture("medical-home");
+    assert.ok((await page.title()).includes(brand.organization));
+    await page.locator(".brand").getByText(brand.organization).waitFor();
+    await page.getByRole("button", { name: "حالت تیره" }).click();
+    await page.locator('a.feature-card[href="/chat"]').click();
+    await page.locator('html[data-theme="dark"] .login-card').waitFor();
+    assert.ok((await page.title()).includes(brand.organization));
+    assert.ok(!(await page.title()).includes("%PORTAL_"));
+    await page.locator(".brand").getByText(brand.organization).waitFor();
+    await page.getByRole("link", { name: "صفحه اصلی" }).click();
+    await page
+      .locator('html[data-theme="dark"] .feature-card')
+      .first()
+      .waitFor();
+    await page.evaluate(() => localStorage.removeItem("portal-theme"));
+    await page.reload();
     for (const name of ["مشاهده داده‌ها", "شروع ارزیابی"]) {
       await page
         .locator("button.feature-card")
@@ -88,7 +104,13 @@ const path = require("node:path");
           await page.evaluate(() => document.fonts.ready);
           assert.ok(
             await page.evaluate(
-              () => document.documentElement.scrollWidth <= innerWidth,
+              () =>
+                document.documentElement.scrollWidth <= innerWidth &&
+                [
+                  ...document.querySelectorAll(
+                    ".portal-content, .portal-bar, .portal-sidebar",
+                  ),
+                ].every((el) => el.scrollWidth <= el.clientWidth),
             ),
             "Horizontal overflow at " + width + " " + route,
           );

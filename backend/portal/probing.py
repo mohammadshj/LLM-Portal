@@ -9,7 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from . import connection_auth
+from . import adapters, connection_auth
 from .billing import balance, calculate_cost, locked_account
 from .capabilities import connection_signature, runtime_model
 from .discovery_http import DiscoveryError, credential, read_json
@@ -79,15 +79,15 @@ def observe(model, plan, wire, value):
     conn = model.connection
     fragment = WIRE[wire].encode({"effort": value}) if wire else {}
     payload = {
-        "model": model.model_id,
+        "model": adapters.chat_id(conn, model.model_id),
         "messages": [{"role": "user", "content": PROMPT}],
         plan["output_parameter"]: plan["cap"],
         **fragment,
     }
     try:
         result = read_json(
-            conn.base_url.rstrip("/") + "/chat/completions",
-            connection_auth.headers(conn, credential(conn)),
+            adapters.chat_url(conn),
+            adapters.chat_headers(conn, credential(conn)),
             1024 * 1024,
             payload=payload,
         )
@@ -312,3 +312,45 @@ def advance(operator, pk, plan, index, consent):
         model.probe_data = data
         model.save(update_fields=["probe_data"])
         return data
+
+
+def check_non_chat(model, expected, consent):
+    """Single operator-paid compatibility request, never used for discovery or billing."""
+    if consent is not True:
+        raise ValidationError("تأیید صریح هزینهٔ آزمایش لازم است.")
+    conn = model.connection
+    kind = runtime_model(model).model_type
+    paths = {"embedding": "embeddings", "moderation": "moderations"}
+    if (
+        not conn.enabled
+        or kind != expected
+        or kind not in paths
+        or conn.discovery_type == "anthropic"
+        or model.missing_since
+    ):
+        raise ValidationError("آزمون برای این نوع مدل یا اتصال در دسترس نیست.")
+    key = credential(conn)
+    if key and key in model.model_id:
+        raise ValidationError("شناسهٔ مدل نامعتبر است.")
+    base = adapters.chat_url(conn).removesuffix("chat/completions")
+    result = read_json(
+        base + paths[kind],
+        adapters.chat_headers(conn, key),
+        1024 * 1024,
+        payload={"model": adapters.chat_id(conn, model.model_id), "input": "Hello"},
+    )
+    field = "data" if kind == "embedding" else "results"
+    items = result.get(field) if isinstance(result, dict) else None
+    item = items[0] if isinstance(items, list) and items else None
+    if isinstance(item, dict):
+        if kind == "moderation" and isinstance(item.get("flagged"), bool):
+            return
+        vector = item.get("embedding")
+        if (
+            kind == "embedding"
+            and isinstance(vector, list)
+            and vector
+            and all(type(n) in (float, int) for n in vector)
+        ):
+            return
+    raise ValidationError("پاسخ با قالب مورد انتظار این آزمون سازگار نبود.")

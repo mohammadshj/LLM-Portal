@@ -1,4 +1,4 @@
-Run `streaming.cjs` from a **disposable local Compose test stack** with the current backend, frontend and migrations. The scenario temporarily switches the global comparison setting off and on and restores its previous value during teardown. It checks single selection, reading old replies and editing an earlier comparison with one model. It creates a temporary ordinary user and three visible models, then removes them. It uses the actual API, database, Nginx, Chromium and CSRF-protected web session. The mock OpenAI-compatible service runs on a random loopback port inside the backend container. The runner controls when each model finishes and checks that stopping a conversation closes its upstream socket. It gates final text until the page has rendered two reasoning deltas, then checks the selected effort, the stored trace after reload, and the mobile layout in both themes. No provider key is needed.
+Run `streaming.cjs` from a **disposable local Compose test stack** with the current backend, frontend and migrations. The scenario temporarily switches the global comparison setting off and on and restores its previous value during teardown. It checks single selection, reading old replies and editing an earlier comparison with one model. It creates a temporary ordinary user and three visible models, then removes them. It uses the actual API, database, Nginx, Chromium and CSRF-protected web session. The mock OpenAI-compatible service runs on loopback port 11983 inside the backend container. Set `LLM_DISCOVERY_LOCAL_ORIGINS=http://127.0.0.1:11983` for the disposable backend before starting it. The runner controls when each model finishes and checks that stopping a conversation closes its upstream socket. It gates final text until the page has rendered two reasoning deltas, then checks the selected effort, the stored trace after reload, and the mobile layout in both themes. No provider key is needed.
 
 Install Playwright outside the application and run the test with its Chromium or an installed system Chromium.
 
@@ -14,3 +14,34 @@ The workspace checks exercise one, two and three models, model search and thinki
 The runner also syncs the loopback HTTP model catalog using an exact, test-process-only local origin, enables the two new models and reloads the SPA. It checks that an unknown model exposes no effort selector and that the catalog's explicit `xhigh` value reaches the upstream chat request.
 
 The revision scenario edits the first turn of a three-model chat and switches between branches before and after a reload. It checks the inherited model settings, restores a follow-up turn and verifies that browsing makes no additional provider calls. It also checks an incomplete streamed formula, a completed KaTeX fraction, literal code, Persian text direction and local horizontal scrolling for a long formula at 320 px in both themes.
+
+## Provider management and model selector
+
+Use an isolated, migrated PostgreSQL database with an active staff superuser and an ordinary user. The test creates a connection and grants access to the ordinary user. Discard the database after testing. Run the Django ASGI server and the Playwright runner in the **same network namespace** so the fixture on 127.0.0.1 is reachable. For Vite on port 5173 and the backend on port 8000, set these backend variables in addition to the usual development environment.
+
+```sh
+export LLM_DISCOVERY_LOCAL_ORIGINS=http://127.0.0.1:11982,http://127.0.0.1:11983
+export LLM_DISCOVERY_REGISTRY_OFFLINE=true
+export CSRF_TRUSTED_ORIGINS=http://127.0.0.1:5173
+export LLM_CREDENTIAL_KEYS="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+```
+
+Set `PROVIDER_TEST_ADMIN`, `PROVIDER_TEST_PASSWORD`, `PROVIDER_TEST_MEMBER` and `PROVIDER_TEST_MEMBER_PASSWORD` in the test runner environment. Use disposable credentials. Use the same Playwright installation as above.
+
+```sh
+export NODE_PATH=/tmp/portal-browser/node_modules CHROMIUM_BIN=/usr/bin/chromium
+export PORTAL_TEST_URL=http://127.0.0.1:5173
+node tests/browser/providers.cjs
+```
+
+The test checks the NVIDIA preset, replaces its URL with a synthetic HTTP fixture, checks invalid credentials, preview, icons, loading and empty states, filters, tooltips, consent for an embedding request, publication, account access, repeated sync, sign-in as a member, keyboard selection and responsive layout. It uses no real provider credentials. The optional `PORTAL_SCREENSHOTS` directory receives four PNG files. Set `PORTAL_TEST_LOCAL=1` for `streaming.cjs` only when the local Python environment and backend share the same disposable database and the admin static files are served.
+
+## Unified management
+
+Use the disposable database, Playwright and four account variables from the provider scenario. Run `python manage.py seed_demo` in the backend first. Ensure the superuser and member can sign in. Use the same host and port for the SPA, Django admin, static files and API through a proxy. The management test creates a group and an account, grants credit, changes a demo model tariff and toggles the comparison setting. It restores the comparison setting on successful completion. Discard the test database afterwards.
+
+```sh
+node tests/browser/admin.cjs
+```
+
+The test checks the draft across navigation, group access, ledger and transaction detail, edits, reloads, route guards, mobile navigation, desktop and narrow widths, theme, LTR layout and logout. The optional screenshot directory must already exist. Run `node tests/browser/catalog.cjs` to check the public portal.

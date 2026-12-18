@@ -17,6 +17,8 @@ def validate_connection_url(value):
     if (
         parts.username is not None
         or parts.password is not None
+        or "\\" in value
+        or "%" in parts.netloc
         or "?" in value
         or "#" in value
     ):

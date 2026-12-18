@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Plus,
   Search,
+  Settings,
   Wallet,
 } from "lucide-react";
 import type { Conversation, User } from "./types";
@@ -45,6 +46,7 @@ type Props = {
   themeChoice: "light" | "dark" | "system";
   selectTheme: (v: "light" | "dark" | "system") => void;
   onReport: () => void;
+  onSettings: () => void;
   user: User;
   history: ReturnType<typeof useHistory>;
   activeId: number;
@@ -62,6 +64,7 @@ export function Sidebar({
   themeChoice,
   selectTheme,
   onReport,
+  onSettings,
   activeId,
   busy,
   onNew,
@@ -178,6 +181,11 @@ export function Sidebar({
           </button>
         )}
       </nav>
+      {user.is_staff && (
+        <button className="open-settings" onClick={onSettings}>
+          <Settings /> تنظیمات
+        </button>
+      )}
       <Quota user={user} />
       <button
         className="account"

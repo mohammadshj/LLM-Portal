@@ -197,7 +197,7 @@ class Provider(BaseHTTPRequestHandler):
             notify(event="disconnected", task=task)
 
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+server = ThreadingHTTPServer(("127.0.0.1", 11983), Provider)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 notify(event="ready", port=server.server_port)
 for line in sys.stdin:

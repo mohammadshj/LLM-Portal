@@ -1,3 +1,4 @@
+import { adminSection } from "./admin/routes";
 import { StrictMode, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, refreshCsrf } from "./api";
@@ -9,6 +10,7 @@ import { Brand } from "./ui";
 import { Eye, EyeOff } from "lucide-react";
 import { ThemeSettings, useTheme } from "./ThemeToggle";
 
+const Settings = lazy(() => import("./admin/AdminLayout"));
 const Workspace = lazy(() =>
   import("./Workspace").then((module) => ({ default: module.Workspace })),
 );
@@ -47,10 +49,28 @@ function App() {
       setBusy(false);
     }
   }
-  const path = location.pathname.replace(/\/+$/, "") || "/";
+  const [route, setRoute] = useState(location.href);
+  const path = new URL(route).pathname.replace(/\/+$/, "") || "/";
+  const admin = adminSection(path) !== null;
+  const [worked, setWorked] = useState(false);
+  useEffect(() => {
+    function navigate() {
+      setRoute(location.href);
+    }
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, []);
+  useEffect(() => {
+    if (!user) setWorked(false);
+    else if (!admin) setWorked(true);
+  }, [admin, user]);
+  function go(to: string) {
+    history.pushState(null, "", to);
+    setRoute(location.href);
+  }
   const legacyReport =
     path === "/" && new URLSearchParams(location.search).has("billing");
-  if (path !== "/chat" && !legacyReport)
+  if (!admin && path !== "/chat" && !legacyReport)
     return (
       <PublicPortal
         path={path}
@@ -127,22 +147,53 @@ function App() {
       </main>
     );
   return (
-    <Suspense
-      fallback={
-        <main className="login">
-          <p role="status">در حال آماده‌سازی فضای گفتگو…</p>
-        </main>
-      }
-    >
-      <Workspace
-        theme={theme}
-        toggle={toggle}
-        themeChoice={choice}
-        selectTheme={select}
-        initialUser={user}
-        onLogout={() => setUser(null)}
-      />
-    </Suspense>
+    <>
+      {admin &&
+        (user.is_staff ? (
+          <Suspense fallback={<p role="status">دریافت تنظیمات…</p>}>
+            <Settings
+              route={route}
+              user={user}
+              theme={theme}
+              toggle={toggle}
+              navigate={go}
+              logout={() => setUser(null)}
+            />
+          </Suspense>
+        ) : (
+          <main className="login">
+            <section className="login-card">
+              <h1>دسترسی محدود</h1>
+              <p role="alert">
+                دسترسی به تنظیمات مدیریت برای این حساب مجاز نیست.
+              </p>
+              <a href="/chat">بازگشت به گفتگو</a>
+            </section>
+          </main>
+        ))}
+      {(!admin || worked) && (
+        <div hidden={admin}>
+          <Suspense
+            fallback={
+              <main className="login">
+                <p role="status">در حال آماده‌سازی فضای گفتگو…</p>
+              </main>
+            }
+          >
+            <Workspace
+              theme={theme}
+              toggle={toggle}
+              themeChoice={choice}
+              selectTheme={select}
+              initialUser={user}
+              visible={!admin}
+              onSettings={() => go("/settings/")}
+              onLogout={() => setUser(null)}
+            />
+          </Suspense>
+        </div>
+      )}
+    </>
   );
 }
 

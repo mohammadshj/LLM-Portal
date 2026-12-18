@@ -1,0 +1,466 @@
+.providers {
+  font-size: 14px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.provider-heading,
+.field-title,
+.provider-actions,
+.inventory-tools,
+.sync-summary,
+.sync-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.provider-advanced summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.providers a,
+.model-editor a {
+  text-decoration: none;
+  color: var(--accent);
+}
+.provider-heading h2 {
+  font-size: 17px;
+  margin: 0;
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+.providers h3,
+.model-editor h3 {
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.providers svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.providers button,
+.providers select,
+.model-editor select {
+  padding: 6px 11px;
+  font-size: 13px;
+}
+.provider-shell {
+  display: grid;
+  grid-template-columns: 255px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.providers aside {
+  border-inline-end: 1px solid var(--line);
+  background: var(--side);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.providers nav {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+}
+.providers nav h3 {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 6px;
+}
+.providers nav button {
+  border: 0;
+  width: 100%;
+  justify-content: start;
+  padding: 8px;
+  gap: 10px;
+  background: transparent;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.providers nav button:hover {
+  background: var(--hover);
+}
+.providers aside button[aria-current="true"] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+  color: var(--accent);
+}
+.providers nav small {
+  margin-inline-start: auto;
+}
+.connection-state {
+  width: 8px;
+  height: 8px;
+  background: var(--success);
+  border-radius: 100%;
+  flex: none;
+}
+.connection-state.off,
+.connection-state.untested {
+  background: var(--muted);
+}
+.connection-state.failed {
+  background: var(--danger);
+}
+.provider-body {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 28px max(22px, calc((100% - 955px) / 2)) 90px;
+}
+.provider-body fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.provider-heading {
+  margin-bottom: 18px;
+}
+.provider-heading > .model-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.provider-heading > .model-logo img {
+  width: 27px;
+  height: 27px;
+}
+.provider-body input:not([type="checkbox"], .search input),
+.field-grid select,
+.model-editor input:not([type="checkbox"]) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 9px;
+  width: 100%;
+  min-width: 0;
+  display: block;
+  font-size: 14px;
+}
+.provider-body input[dir="ltr"] {
+  font:
+    13px/1.7 ui-monospace,
+    monospace;
+}
+.providers input[type="checkbox"],
+.model-editor input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.field-title {
+  margin: 14px 0 5px;
+}
+.field-title a,
+.provider-body small,
+.model-editor small,
+.sync-history {
+  font-size: 12px;
+}
+.field-title label + label {
+  margin-inline-start: auto;
+}
+.provider-actions > input {
+  flex: 1 1 155px;
+}
+.provider-actions .primary {
+  margin-inline-start: auto;
+}
+.provider-body summary,
+.model-editor summary {
+  cursor: pointer;
+  padding: 9px 0;
+  font-weight: 500;
+}
+.provider-advanced {
+  margin: 8px 0;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 6px 0;
+}
+.field-grid label,
+.model-editor label {
+  font-size: 13px;
+}
+.model-editor {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.model-editor details {
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.model-editor .evidence {
+  display: grid;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.editor-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 8px;
+}
+.grant-list {
+  max-height: 160px;
+  overflow: auto;
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+.sync-history {
+  margin-top: 12px;
+  color: var(--muted);
+}
+.sync-summary {
+  display: inline-flex;
+  margin-inline-start: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sync-note,
+.published {
+  color: var(--success);
+}
+.inventory {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.inventory-tools {
+  margin-bottom: 10px;
+}
+.providers .search {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  flex: 1 1 210px;
+  min-width: 0;
+  border-radius: 9px;
+  margin: 0;
+}
+.providers aside .search {
+  flex: none;
+}
+.providers .search input {
+  padding: 0;
+}
+.inventory-tools > .cap-filters {
+  width: 100%;
+}
+.providers .cap-filters button,
+.providers .cap-filters select {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.batch {
+  min-height: 36px;
+  font-size: 12px;
+}
+.model-group {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  margin: 12px 0;
+}
+.model-group > summary {
+  padding: 8px 16px;
+  background: var(--side);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.inventory-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.inventory-name {
+  display: grid;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.inventory-name bdi {
+  font-weight: 600;
+  text-align: right;
+}
+.inventory-name small {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+.inventory-row > button {
+  padding: 5px;
+  border: none;
+  color: var(--muted);
+}
+.inventory-row .model-info summary {
+  font-size: 12px;
+  padding: 0;
+  color: var(--accent);
+}
+.providers .cap-icons button {
+  padding: 4px 6px;
+}
+.providers .cap-icons svg,
+.providers .cap-filters svg {
+  width: 14px;
+  height: 14px;
+}
+.provider-empty {
+  text-align: center;
+  padding: 32px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  border-radius: 12px;
+}
+@media (max-width: 850px) {
+  .provider-shell {
+    grid-template-columns: 205px minmax(0, 1fr);
+  }
+  .provider-body {
+    padding: 18px;
+  }
+  .inventory-row {
+    gap: 6px;
+  }
+}
+@media (max-width: 680px) {
+  .providers {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .provider-shell {
+    display: block;
+  }
+  .providers aside {
+    border: none;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 10px;
+    gap: 8px;
+  }
+  .providers nav {
+    grid-row: 2;
+    grid-column: span 2;
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+  }
+  .providers nav h3 {
+    display: none;
+  }
+  .providers nav button {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+    padding: 6px;
+  }
+  .provider-heading h2 {
+    font-size: 15px;
+  }
+  .provider-body {
+    padding: 15px;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+  .provider-actions {
+    gap: 6px;
+  }
+  .inventory-row {
+    padding: 9px;
+  }
+  .inventory-name {
+    flex-basis: calc(100% - 90px);
+  }
+  .inventory-row .cap-icons {
+    max-width: 100%;
+  }
+  .provider-body select {
+    max-width: 100%;
+  }
+  .providers button {
+    padding: 6px 8px;
+  }
+}
+.model-editor {
+  padding: 18px;
+}
+.modal:has(.model-editor) {
+  width: min(590px, calc(100% - 24px));
+}
+.providers summary {
+  list-style: none;
+}
+.providers .switch input {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border: 1px solid var(--control-border);
+  border-radius: 16px;
+  background: var(--side);
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+.providers .switch input::after {
+  position: absolute;
+  content: "";
+  inset: 2px auto 2px 2px;
+  width: 14px;
+  background: var(--muted);
+  border-radius: 50%;
+}
+.providers .switch input:checked {
+  background: var(--success);
+  border-color: transparent;
+}
+.providers .switch input:checked::after {
+  left: 16px;
+  background: var(--surface);
+}
+.providers .inventory-row > .model-info[open] {
+  flex-basis: 100%;
+}
+.providers .inventory-row > .model-info[open] summary {
+  width: fit-content;
+}
+.providers .provider-actions button {
+  min-height: 36px;
+}
+.providers .provider-body {
+  padding-block-start: 20px;
+}
+.providers .inventory-row {
+  padding-block: 7px;
+}
+.providers .model-group > summary {
+  padding-block: 6px;
+}

@@ -19,6 +19,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncWeek, TruncMont
 from django.core.handlers.asgi import ASGIRequest
 from django.http import StreamingHttpResponse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -34,6 +35,7 @@ LABELS = {
     "model__name": "مدل",
     "model__provider": "سرویس",
     "model__connection__name": "اتصال",
+    "model__connection_id": "شناسه اتصال",
     "requests": "درخواست",
     "completed": "موفق",
     "failed": "ناموفق",
@@ -41,6 +43,7 @@ LABELS = {
     "cost_rial": "هزینه (تومان)",
     "calculated_rial_sum": "محاسبه‌شده (تومان)",
     "uncovered": "پوشش‌نداده (تومان)",
+    "cached": "توکن ورودی کش‌شده",
     "inputs": "توکن ورودی",
     "outputs": "توکن خروجی",
     "reasoning": "توکن استدلال",
@@ -172,6 +175,7 @@ def metrics(admin):
             completed=Count("id", filter=Q(status="completed")),
             failed=Count("id", filter=Q(status="failed")),
             cancelled=Count("id", filter=Q(status="cancelled")),
+            cached=Sum("cached_input_tokens"),
             inputs=summation("input_tokens"),
             outputs=summation("output_tokens"),
             reasoning=summation("reasoning_tokens"),
@@ -245,6 +249,7 @@ def report(request, view, admin):
         if admin:
             fields += [
                 "user__username",
+                "user_id",
                 "created_by__username",
                 "description",
                 "request_id",
@@ -279,6 +284,11 @@ def report(request, view, admin):
                 "user__account__credit_reserved_rial",
             ],
             "models": ["model_id", "model__name"],
+            "providers": [
+                "model__connection_id",
+                "model__connection__name",
+                "model__provider",
+            ],
             "user-model-usage": [
                 "user_id",
                 "user__username",
@@ -366,6 +376,7 @@ def personal_report(request, view):
     return report(request, view, False)
 
 
+@never_cache
 @api_view(["GET"])
 @permission_classes([IsPortalAdmin])
 def admin_report(request, view):

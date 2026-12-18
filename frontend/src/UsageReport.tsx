@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "./api";
+import { useResource } from "./admin/common";
+import type { Registry } from "./providerApi";
 import { money } from "./credit";
 import { number } from "./ui";
 import type { Credit, User } from "./types";
 
+const Posting = lazy(() => import("./admin/Posting"));
 type Row = Record<string, string | number | null>;
 type Page = { results: Row[]; totals: Row; count: number; size: number };
 type Summary = {
@@ -30,6 +33,9 @@ type Summary = {
 };
 const names: Record<string, string> = {
   users: "کاربران",
+  providers: "سرویس‌ها",
+  cached: "توکن کش‌شده",
+  model__connection_id: "شناسه اتصال",
   models: "مدل‌ها",
   "user-model-usage": "کاربر × مدل",
   transactions: "دفتر تراکنش‌ها",
@@ -109,14 +115,35 @@ function show(key: string, value: Row[string]) {
   if (["last", "created_at", "period"].includes(key))
     return new Date(String(value)).toLocaleDateString("fa-IR");
   if (key === "kind" && value === "usage") return "مصرف";
-  if (typeof value === "string") return names[value] ?? value;
+  if (typeof value === "string")
+    return ["kind", "source", "status"].includes(key)
+      ? (names[value] ?? value)
+      : value;
   return number(value);
 }
-export function UsageReport({ user }: { user: User }) {
+export function UsageReport({
+  user,
+  section,
+}: {
+  user: User;
+  section?: "usage" | "transactions";
+}) {
+  const [detail, showDetail] = useState<number>();
+  const [version, renew] = useState(0);
   const admin = user.is_staff;
+  const registry = useResource<Registry>(section && admin ? "providers/" : "");
   const initial = new URLSearchParams(location.search);
   const tabs = admin
-    ? ["users", "models", "user-model-usage", "trend", "transactions"]
+    ? section === "transactions"
+      ? ["transactions"]
+      : [
+          "users",
+          "models",
+          "providers",
+          "user-model-usage",
+          "trend",
+          ...(!section ? ["transactions"] : []),
+        ]
     : ["usage", "trend", "transactions"];
   const [view, setView] = useState(
     tabs.includes(initial.get("billing") ?? "")
@@ -171,9 +198,10 @@ export function UsageReport({ user }: { user: User }) {
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [path, user.credit_version]);
+  }, [path, user.credit_version, version]);
   useEffect(() => {
     const ctl = new AbortController();
+    if (section) return;
     if (!admin) {
       setSummaryError("");
       api<{ cost_today: number; cost_month: number }>(
@@ -205,7 +233,7 @@ export function UsageReport({ user }: { user: User }) {
         if (!ctl.signal.aborted) setSummaryError(e.message);
       });
     return () => ctl.abort();
-  }, [admin, filters.user, user.credit_version]);
+  }, [admin, filters.user, user.credit_version, section, version]);
   function change(key: string, value: string) {
     setFilters((old) => ({ ...old, [key]: value }));
     setPage(1);
@@ -227,7 +255,21 @@ export function UsageReport({ user }: { user: User }) {
     : [];
   return (
     <section className="report billing-report">
-      <h2>{admin ? "گزارش مالی سامانه" : "مصرف و تراکنش‌های من"}</h2>
+      {!section && (
+        <h2>{admin ? "گزارش مالی سامانه" : "مصرف و تراکنش‌های من"}</h2>
+      )}
+      {detail && (
+        <Suspense fallback={<p role="status">دریافت تراکنش…</p>}>
+          <Posting
+            id={detail}
+            close={() => showDetail(undefined)}
+            done={() => {
+              showDetail(undefined);
+              renew((n) => n + 1);
+            }}
+          />
+        </Suspense>
+      )}
       {!admin && (
         <div className="billing-metrics">
           {(
@@ -298,32 +340,57 @@ export function UsageReport({ user }: { user: User }) {
           )}
         </>
       )}
-      <nav className="billing-tabs" aria-label="نماهای گزارش">
-        {tabs.map((v) => (
-          <button key={v} aria-pressed={view === v} onClick={() => tab(v)}>
-            {names[v]}
-          </button>
-        ))}
-      </nav>
+      {tabs.length > 1 && (
+        <nav className="billing-tabs" aria-label="نماهای گزارش">
+          {tabs.map((v) => (
+            <button key={v} aria-pressed={view === v} onClick={() => tab(v)}>
+              {names[v]}
+            </button>
+          ))}
+        </nav>
+      )}
       <div className="billing-filters">
         {(admin
           ? ["q", "user", "model", "connection", "provider", "from", "to"]
           : ["model", "from", "to"]
         ).map((k) => (
           <label key={k}>
-            {names[k]}
-            <input
-              type={
-                ["from", "to"].includes(k)
-                  ? "date"
-                  : ["user", "model", "connection"].includes(k)
-                    ? "number"
-                    : "search"
-              }
-              min="1"
-              value={filters[k] ?? ""}
-              onChange={(e) => change(k, e.target.value)}
-            />
+            {k === "connection" && registry.data ? "اتصال" : names[k]}
+            {k === "connection" && registry.data ? (
+              <select
+                value={filters[k] ?? ""}
+                onChange={(e) => change(k, e.target.value)}
+              >
+                <option value="">همهٔ اتصال‌ها</option>
+                {registry.data.connections.map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.name} · #{item.id}
+                  </option>
+                ))}
+              </select>
+            ) : k === "provider" && section ? (
+              <select
+                value={filters[k] ?? ""}
+                onChange={(e) => change(k, e.target.value)}
+              >
+                <option value="">همهٔ سرویس‌ها</option>
+                <option value="openai">سازگار با OpenAI</option>
+                <option value="demo">نمایشی</option>
+              </select>
+            ) : (
+              <input
+                type={
+                  ["from", "to"].includes(k)
+                    ? "date"
+                    : ["user", "model", "connection"].includes(k)
+                      ? "number"
+                      : "search"
+                }
+                min={["from", "to"].includes(k) ? undefined : "1"}
+                value={filters[k] ?? ""}
+                onChange={(e) => change(k, e.target.value)}
+              />
+            )}
           </label>
         ))}
         {admin &&
@@ -453,8 +520,11 @@ export function UsageReport({ user }: { user: User }) {
                       <span>
                         {String(
                           row.model__name ??
+                            row.model__connection__name ??
                             row.user__username ??
-                            show("period", row.period),
+                            (row.model__provider === "demo"
+                              ? "نمایشی"
+                              : show("period", row.period)),
                         )}
                       </span>
                       <progress
@@ -484,9 +554,16 @@ export function UsageReport({ user }: { user: User }) {
                       <tr key={i}>
                         {columns.map((k) => (
                           <td key={k}>
-                            {admin &&
-                            ((k === "user__username" && row.user_id) ||
-                              (k === "model__name" && row.model_id)) ? (
+                            {admin && view === "transactions" && k === "id" ? (
+                              <button
+                                onClick={() => showDetail(Number(row.id))}
+                              >
+                                جزئیات #{row.id}
+                              </button>
+                            ) : admin &&
+                              view !== "transactions" &&
+                              ((k === "user__username" && row.user_id) ||
+                                (k === "model__name" && row.model_id)) ? (
                               <button
                                 onClick={() =>
                                   drill(

@@ -1,8 +1,25 @@
 """Allowlisted metadata parsers for catalog and registry APIs."""
 
+import re
+
 from .reasoning_contracts import WIRE
 
 FLAGS = (
+    "text_input",
+    "image_editing",
+    "speech_recognition",
+    "text_to_speech",
+    "video_generation",
+    "pdf_input",
+    "thinking",
+    "reasoning_effort",
+    "embedding",
+    "reranking",
+    "moderation",
+    "code_generation",
+    "web_search",
+    "multimodal_input",
+    "multimodal_output",
     "text_generation",
     "chat_completions",
     "reasoning",
@@ -23,7 +40,12 @@ FLAGS = (
     "top_p",
     "prompt_caching",
 )
-LIMITS = ("context_window", "max_output_tokens", "provider_output_limit")
+LIMITS = (
+    "max_input_tokens",
+    "context_window",
+    "max_output_tokens",
+    "provider_output_limit",
+)
 
 
 def positive(value):
@@ -55,12 +77,23 @@ def levels(values):
 
 
 def modalities(facts, inputs, outputs):
-    if strings(inputs):
+    if inputs and strings(inputs) and levels(inputs):
+        facts.update(
+            input_modalities=inputs,
+            text_input="text" in inputs,
+            pdf_input="pdf" in inputs,
+            multimodal_input=len(set(inputs)) > 1,
+        )
         facts["vision"] = "image" in inputs
         for mode in ("image", "audio", "video"):
             facts[mode + "_input"] = mode in inputs
         facts["file_input"] = bool({"file", "pdf"}.intersection(inputs))
-    if strings(outputs):
+    if outputs and strings(outputs) and levels(outputs):
+        facts.update(
+            output_modalities=outputs,
+            video_generation="video" in outputs,
+            multimodal_output=len(set(outputs)) > 1,
+        )
         facts.update(
             audio_output="audio" in outputs,
             text_generation="text" in outputs,
@@ -68,8 +101,73 @@ def modalities(facts, inputs, outputs):
         )
 
 
-def registry_facts(row):
+MODEL_TYPES = (
+    "chat",
+    "embedding",
+    "reranking",
+    "moderation",
+    "image_generation",
+    "image_editing",
+    "speech_recognition",
+    "text_to_speech",
+    "video_generation",
+    "audio",
+    "other",
+    "unknown",
+)
+
+
+def describe(row):
     facts = {}
+    for key in (
+        "name",
+        "family",
+        "organization",
+        "developer",
+        "release_date",
+        "knowledge_cutoff",
+        "status",
+        "description",
+    ):
+        value = row.get(key)
+        if (
+            isinstance(value, str)
+            and value.isprintable()
+            and 0 < len(value) <= (1000 if key == "description" else 100)
+        ):
+            facts[key] = value
+    for source, target in (
+        ("canonical_model_id", "canonical_id"),
+        ("knowledge", "knowledge_cutoff"),
+    ):
+        if valid_effort(row.get(source)):
+            facts[target] = row[source]
+    if type(row.get("deprecated")) is bool:
+        facts["deprecated"] = row["deprecated"]
+    elif facts.get("status") == "deprecated":
+        facts["deprecated"] = True
+    prices = row.get("pricing", row.get("cost"))
+    if isinstance(prices, dict):
+        facts["pricing"] = {
+            k: str(v)
+            for k, v in prices.items()
+            if k
+            in (
+                "input",
+                "output",
+                "prompt",
+                "completion",
+                "image",
+                "cache_read",
+                "cache_write",
+            )
+            and re.fullmatch(r"[0-9.eE+-]{1,32}", str(v))
+        }
+    return facts
+
+
+def registry_facts(row):
+    facts = describe(row)
     for key, target in (
         ("reasoning", "reasoning"),
         ("tool_call", "tool_calling"),
@@ -82,6 +180,7 @@ def registry_facts(row):
     if isinstance(limits, dict):
         for key, target in (
             ("context", "context_window"),
+            ("input", "max_input_tokens"),
             ("output", "max_output_tokens"),
         ):
             if positive(limits.get(key)):
@@ -198,7 +297,63 @@ def openrouter_facts(facts, row):
 
 
 def provider_facts(row, kind):
-    facts = {}
+    facts = describe(row)
+    modalities(facts, row.get("input_modalities"), row.get("output_modalities"))
+    typ = row.get("model_type", row.get("type"))
+    aliases = {
+        "llm": "chat",
+        "rerank": "reranking",
+        "embeddings": "embedding",
+        "image": "image_generation",
+        "video": "video_generation",
+        "tts": "text_to_speech",
+        "transcription": "speech_recognition",
+    }
+    if isinstance(typ, str):
+        typ = aliases.get(typ, typ)
+        if typ in MODEL_TYPES:
+            facts["model_type"] = typ
+            if typ in FLAGS:
+                facts[typ] = True
+    endpoints = levels(row.get("endpoints", row.get("supported_endpoints")))
+    if endpoints:
+        facts["endpoints"] = endpoints
+        if all(e.startswith("/") for e in endpoints):
+            facts["chat_completions"] = any(
+                e.endswith("/chat/completions") for e in endpoints
+            )
+            for path, kind_key in (
+                ("/embeddings", "embedding"),
+                ("/images/generations", "image_generation"),
+                ("/images/edits", "image_editing"),
+                ("/moderations", "moderation"),
+                ("/rerank", "reranking"),
+                ("/audio/speech", "text_to_speech"),
+                ("/audio/transcriptions", "speech_recognition"),
+            ):
+                if any(e.endswith(path) for e in endpoints):
+                    facts[kind_key] = True
+    if kind == "gemini":
+        methods = levels(row.get("supportedGenerationMethods"))
+        if methods:
+            facts.update(
+                endpoints=methods, chat_completions="generateContent" in methods
+            )
+            if "embedContent" in methods:
+                facts.update(embedding=True, model_type="embedding")
+        if type(row.get("thinking")) is bool:
+            facts["thinking"] = row["thinking"]
+            facts["reasoning"] = row["thinking"]
+    if kind == "anthropic":
+        facts["chat_completions"] = True
+    for name, target in (
+        ("inputTokenLimit", "max_input_tokens"),
+        ("outputTokenLimit", "max_output_tokens"),
+        ("max_input_tokens", "max_input_tokens"),
+        ("max_model_len", "context_window"),
+    ):
+        if positive(row.get(name)):
+            facts[target] = row[name]
     caps = row.get("capabilities")
     formats = row.get("reasoning_response_formats")
     if strings(formats):
@@ -209,8 +364,11 @@ def provider_facts(row, kind):
         ]
     if isinstance(caps, dict):
         for key in FLAGS:
-            if type(caps.get(key)) is bool:
-                facts[key] = caps[key]
+            value = caps.get(key)
+            if isinstance(value, dict):
+                value = value.get("supported")
+            if type(value) is bool:
+                facts[key] = value
     if kind == "lmstudio":
         if row.get("type") in ("llm", "embedding"):
             facts["text_generation"] = row["type"] == "llm"
@@ -279,6 +437,8 @@ def provider_facts(row, kind):
                     facts["effort_required"] = param["required"]
         if len(names) <= 128:
             facts["supported_parameters"] = sorted(n for n in names if valid_effort(n))
+        if "reasoning_effort" in names:
+            facts["reasoning_effort"] = True
         if names.intersection({"reasoning", "reasoning_effort"}):
             facts.setdefault("reasoning", True)
         if "reasoning_effort" in names and kind != "openrouter":
@@ -393,3 +553,36 @@ def provider_facts(row, kind):
         elif facts["wire"] == "thinking_controls" and "reasoning_effort" not in names:
             facts["efforts"] = []
     return facts
+
+
+def model_kind(facts, ident):
+    """Hints can prevent publication. They never confer a capability."""
+    if facts.get("model_type"):
+        return facts["model_type"]
+    for flag in (
+        "reranking",
+        "embedding",
+        "moderation",
+        "speech_recognition",
+        "text_to_speech",
+    ):
+        if facts.get(flag) is True:
+            return flag
+    if facts.get("chat_completions") is True:
+        return "chat"
+    if facts.get("text_generation") is False or facts.get("chat_completions") is False:
+        for flag in ("image_generation", "video_generation", "audio_output"):
+            if facts.get(flag):
+                return "audio" if flag == "audio_output" else flag
+        return "other"
+    for term, typ in (
+        ("rerank(?:er)?", "reranking"),
+        ("embed(?:ding)?s?", "embedding"),
+        ("moderation", "moderation"),
+        ("whisper", "speech_recognition"),
+        ("tts", "text_to_speech"),
+        ("dall-e|gpt-image|flux", "image_generation"),
+    ):
+        if re.search(r"(?:^|[._/-])(?:" + term + r")(?:$|[._:-])", ident, re.I):
+            return typ
+    return "chat" if facts.get("text_generation") else "unknown"

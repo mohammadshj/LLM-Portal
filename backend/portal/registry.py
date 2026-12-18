@@ -1,6 +1,10 @@
 """Public catalog snapshots and provider-scoped offline imports."""
 
 import re
+import json
+from functools import lru_cache
+from pathlib import Path
+from hashlib import sha256
 from datetime import timedelta
 
 from django.conf import settings
@@ -14,6 +18,11 @@ from .identity import IdentityIndex
 
 URL = "https://models.dev/api.json"
 MAX_BYTES = 64 * 1024 * 1024
+
+
+def snapshot_fields(rows):
+    version = sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    return {"models": rows, "version": version, "fetched_at": timezone.now()}
 
 
 def update_registry(provider, catalog=None):
@@ -33,7 +42,7 @@ def update_registry(provider, catalog=None):
             raise DiscoveryError("response")
         facts[key] = registry_facts(row)
     snapshot, _ = RegistrySnapshot.objects.update_or_create(
-        provider_id=provider, defaults={"models": facts, "fetched_at": timezone.now()}
+        provider_id=provider, defaults=snapshot_fields(facts)
     )
     return snapshot
 
@@ -140,7 +149,7 @@ def update_inventory(source, catalog=None):
     rows = public_rows(source, catalog)
     snap, _ = RegistrySnapshot.objects.update_or_create(
         provider_id="@" + source,
-        defaults={"models": rows, "fetched_at": timezone.now()},
+        defaults=snapshot_fields(rows),
     )
     return snap
 
@@ -173,3 +182,27 @@ def identity_catalog(conn):
         source_times["models.dev"] = times[preferred].isoformat()
     index = IdentityIndex(catalogs)
     return index, preferred, cache, catalog_status, source_times
+
+
+@lru_cache(maxsize=1)
+def creator_catalog():
+    """Only lab metadata, never another provider's credentials, prices or wire dialect."""
+    with Path(__file__).with_name("data").joinpath("creators.jsonl").open() as stream:
+        version = json.loads(next(stream))["revision"]
+        creators = {}
+        for line in stream:
+            ident, row = json.loads(line)
+            lab, slug = ident.split("/", 1)
+            facts = registry_facts(row)
+            facts["canonical_id"] = ident
+            creators.setdefault(lab, {})[slug] = facts
+    return IdentityIndex({"models.dev": creators}), version
+
+
+def creator_match(route, preferred):
+    index, version = creator_catalog()
+    identity, facts, _ = index.match(route, preferred)
+    if not facts:
+        return None
+    identity["revision"] = version
+    return identity, facts, {k: "models.dev (local)" for k in facts}

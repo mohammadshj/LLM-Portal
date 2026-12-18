@@ -147,7 +147,7 @@ def change_credit(
     ):
         raise ValidationError("تغییر اعتبار با مصرف یا رزروهای فعال سازگار نیست.")
     save_balance(account)
-    return CreditTransaction.objects.create(
+    entry = CreditTransaction.objects.create(
         user_id=user_id,
         kind=kind,
         operation=operation,
@@ -160,6 +160,12 @@ def change_credit(
         refund_of_id=refund_of,
         balance_after_rial=balance(account)["credit_remaining_rial"],
     )
+
+    if actor:
+        from .admin_common import audit
+
+        audit(actor, entry, "ثبت عملیات اعتبار")
+    return entry
 
 
 def initialize_account(user_id, using, initial=None):
@@ -229,6 +235,7 @@ def settle(account, turn, reply, counts, source, accounted):
         uncovered_rial=excess,
         input_tokens=incoming,
         output_tokens=outgoing,
+        cached_input_tokens=counts.cached,
         reasoning_tokens=counts.reasoning,
         total_tokens=counts.total,
         unsplit_tokens=unsplit,

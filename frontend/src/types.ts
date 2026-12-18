@@ -35,17 +35,25 @@ export type ReasoningProfile = {
   supported: boolean | null;
   mandatory: boolean | null;
   mode:
-    | "unknown"
-    | "none"
-    | "fixed"
-    | "toggle"
-    | "effort"
-    | "budget"
-    | "combined";
+    "unknown" | "none" | "fixed" | "toggle" | "effort" | "budget" | "combined";
   controls: ReasoningControl[];
   exclusive: (keyof ReasoningSettings)[];
 };
 export type Model = {
+  provider_name?: string;
+  model_id?: string;
+  canonical_model_id?: string;
+  model_type?: string;
+  organization?: string;
+  family?: string;
+  logo_key?: string | null;
+  metadata_status?: string;
+  availability_status?: string;
+  enabled?: boolean;
+  capabilities?: Record<string, boolean | null>;
+  specs?: Record<string, unknown>;
+  sources?: Record<string, string>;
+
   provider_group?: string;
   available?: boolean;
   input_price_per_million_rial: number | null;

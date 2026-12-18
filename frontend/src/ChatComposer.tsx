@@ -12,6 +12,13 @@ import {
   Square,
   X,
 } from "lucide-react";
+import {
+  ModelIcon,
+  ModelDetails,
+  CapabilityIcons,
+  CapabilityFilters,
+  matches,
+} from "./ModelCatalog";
 import { available, type Mode } from "./preferences";
 import { money, priced } from "./credit";
 import { ReasoningControls } from "./ReasoningControls";
@@ -39,11 +46,13 @@ function ModelSelector({
   close,
 }: SelectorProps & { close: () => void }) {
   const [query, setQuery] = useState("");
-  const matching = models.filter((m) =>
-    m.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  const [flag, setFlag] = useState("");
+  const [limit, setLimit] = useState(60);
+  const matching = models.filter(
+    (m) => available(m) && matches(m, query, flag),
   );
   const groups = new Map<string, Model[]>();
-  for (const m of matching) {
+  for (const m of matching.slice(0, limit)) {
     const key = recent.includes(m.id)
       ? "اخیراً استفاده‌شده"
       : m.provider_group || m.provider;
@@ -77,9 +86,24 @@ function ModelSelector({
             placeholder="نام مدل را جست‌وجو کنید…"
             aria-label="جست‌وجوی مدل"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setLimit(60);
+              setQuery(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                e.currentTarget
+                  .closest("dialog")
+                  ?.querySelector<HTMLInputElement>(
+                    ".model-option input:not(:disabled)",
+                  )
+                  ?.focus();
+              }
+            }}
           />
         </label>
+        <CapabilityFilters models={models} flag={flag} setFlag={setFlag} />
         <div className="model-list">
           {ordered.map(([group, rows]) => (
             <section key={group}>
@@ -123,17 +147,15 @@ function ModelSelector({
                           )
                         }
                       />
-                      <bdi>{m.name}</bdi>
+                      <ModelIcon name={m.name} logo={m.logo_key} />
+                      <span className="model-title">
+                        <bdi>{m.name}</bdi>
+                        <small>
+                          <bdi>{m.provider_name}</bdi>
+                        </small>
+                      </span>
                     </label>
-                    {!available(m) ? (
-                      <small>غیرقابل دسترس</small>
-                    ) : m.reasoning_supported === true ? (
-                      <small>
-                        {m.reasoning_sources?.reasoning === "registry"
-                          ? "استدلال طبق کاتالوگ"
-                          : "استدلال"}
-                      </small>
-                    ) : null}
+                    <CapabilityIcons model={m} />
                     <details className="model-info">
                       <summary
                         aria-label={"مشخصات " + m.name}
@@ -141,6 +163,7 @@ function ModelSelector({
                       >
                         <Info />
                       </summary>
+                      <ModelDetails model={m} />
                       <small>
                         {m.provider_group} · {rate}
                       </small>
@@ -150,6 +173,11 @@ function ModelSelector({
               })}
             </section>
           ))}
+          {matching.length > limit && (
+            <button type="button" onClick={() => setLimit(limit + 60)}>
+              نمایش بیشتر
+            </button>
+          )}
           {!matching.length && <p>مدلی پیدا نشد.</p>}
         </div>
         {!!advanced.length && (
@@ -281,6 +309,7 @@ export function ChatComposer(
                       props.choose(selected.filter((i) => i !== id))
                     }
                   >
+                    <ModelIcon name={m.name} logo={m.logo_key} />
                     <bdi>{m.name}</bdi>
                     <X />
                   </button>
@@ -305,9 +334,7 @@ export function ChatComposer(
               type="submit"
               disabled={!canSend}
               title="ارسال پیام"
-              aria-label={
-                selected.length > 1 ? "مقایسهٔ پاسخ‌ها" : "ارسال پیام"
-              }
+              aria-label={selected.length > 1 ? "مقایسهٔ پاسخ‌ها" : "ارسال پیام"}
             >
               <ArrowUp />
               <span>ارسال</span>

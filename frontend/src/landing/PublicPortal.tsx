@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Menu, UserRound } from "lucide-react";
 import { Brand, Dialog, useMedia } from "../ui";
@@ -107,6 +108,16 @@ export function PublicPortal({
           )}
           <SiteSearch notice={setNotice} />
           <div className="header-actions">
+            {user?.is_staff && (
+              <a
+                className="icon"
+                href="/settings/"
+                aria-label="تنظیمات"
+                title="تنظیمات"
+              >
+                <Settings />
+              </a>
+            )}
             <ThemeToggle theme={theme} toggle={toggle} />
             <a className="button account-link" href="/chat">
               <UserRound />

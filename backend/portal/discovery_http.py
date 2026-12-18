@@ -17,6 +17,7 @@ from .connection_auth import auth_hint
 from .validators import validate_connection_url, validate_key_env
 
 ERRORS = {
+    "unavailable": "سرویس موقتاً از دسترس خارج است.",
     "credit": "اعتبار سرویس برای آزمایش کافی نیست.",
     "parameter": "پارامتر درخواست پذیرفته نشد.",
     "auth": "مجوز یا کلید اتصال پذیرفته نشد.",
@@ -27,7 +28,7 @@ ERRORS = {
     "network": "برقراری اتصال امن با سرویس ممکن نشد.",
     "destination": "نشانی مقصد با سیاست شبکهٔ Discovery سازگار نیست.",
     "redirect": "سرویس درخواست انتقال به نشانی دیگری داد.",
-    "pagination": "Provider فهرست چندصفحه‌ای برگرداند. قرارداد صفحه‌بندی این اتصال پشتیبانی نمی‌شود.",
+    "pagination": "صفحه‌بندی فهرست نامعتبر یا پشتیبانی‌نشده است. موجودی قبلی حفظ شد.",
     "response": "ساختار یا اندازهٔ فهرست دریافتی معتبر نیست.",
     "http": "سرویس در دریافت فهرست خطا برگرداند.",
     "internal": "همگام‌سازی به دلیل خطای داخلی کامل نشد.",
@@ -79,26 +80,43 @@ def allowed_ip(address, local):
     return ip.is_global and not ip.is_reserved
 
 
+async def destination(address):
+    validate_connection_url(address)
+    url = httpx.URL(address)
+    origin = str(url.copy_with(path="/")).rstrip("/")
+    local = origin in settings.DISCOVERY_LOCAL_ORIGINS
+    if url.scheme != "https" and not local:
+        raise DiscoveryError("destination")
+    records = await asyncio.get_running_loop().getaddrinfo(
+        url.host,
+        url.port or (443 if url.scheme == "https" else 80),
+        type=socket.SOCK_STREAM,
+    )
+    ips = [record[4][0] for record in records]
+    if not ips or not all(allowed_ip(ip, local) for ip in ips):
+        raise DiscoveryError("destination")
+    if url.scheme == "http" and any(ipaddress.ip_address(ip).is_global for ip in ips):
+        raise DiscoveryError("destination")
+    return url, ips[0]
+
+
+class PinnedTransport(httpx.AsyncHTTPTransport):
+    """Enforce the same DNS, origin and TLS policy for streaming inference."""
+
+    async def handle_async_request(self, request):
+        try:
+            url, ip = await destination(str(request.url))
+        except (ValidationError, DiscoveryError, OSError, ValueError):
+            raise httpx.ConnectError("Destination rejected") from None
+        request.headers["Host"] = url.netloc.decode()
+        request.extensions["sni_hostname"] = url.raw_host.decode()
+        request.url = url.copy_with(host=ip)
+        return await super().handle_async_request(request)
+
+
 async def _read(address, authorization, byte_limit, params, payload=None):
     try:
-        validate_connection_url(address)
-        url = httpx.URL(address)
-        origin = str(url.copy_with(path="/")).rstrip("/")
-        local = origin in settings.DISCOVERY_LOCAL_ORIGINS
-        if url.scheme != "https" and not local:
-            raise DiscoveryError("destination")
-        records = await asyncio.get_running_loop().getaddrinfo(
-            url.host,
-            url.port or (443 if url.scheme == "https" else 80),
-            type=socket.SOCK_STREAM,
-        )
-        ips = [record[4][0] for record in records]
-        if not ips or not all(allowed_ip(ip, local) for ip in ips):
-            raise DiscoveryError("destination")
-        if url.scheme == "http" and any(
-            ipaddress.ip_address(ip).is_global for ip in ips
-        ):
-            raise DiscoveryError("destination")
+        url, ip = await destination(address)
         headers = {
             "Host": url.netloc.decode(),
             "Accept": "application/json",
@@ -117,7 +135,7 @@ async def _read(address, authorization, byte_limit, params, payload=None):
         ) as client:
             async with client.stream(
                 "POST" if payload is not None else "GET",
-                url.copy_with(host=ips[0]),
+                url.copy_with(host=ip),
                 json=payload,
                 params=params,
                 headers=headers,
@@ -236,6 +254,13 @@ read_json = async_to_sync(_bounded)
 
 
 def credential(connection):
+    if connection.encrypted_key:
+        from .credentials import unseal
+
+        try:
+            return unseal(connection)
+        except ValidationError:
+            raise DiscoveryError("credential") from None
     if not connection.api_key_env:
         return ""
     try:

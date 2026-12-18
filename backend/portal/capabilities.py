@@ -6,7 +6,15 @@ from hashlib import sha256
 from django.core.exceptions import ValidationError
 
 from . import connection_auth
-from .catalog_metadata import FLAGS, LIMITS, levels, positive, valid_effort
+from .catalog_metadata import (
+    model_kind,
+    modalities,
+    FLAGS,
+    LIMITS,
+    levels,
+    positive,
+    valid_effort,
+)
 from .reasoning_contracts import WIRE, scalar_values
 from .reasoning_profiles import build_profile
 from .thinking import valid_level
@@ -29,6 +37,7 @@ def connection_signature(conn):
                 conn.pk,
                 conn.base_url.rstrip("/"),
                 conn.api_key_env,
+                *((conn.credential_version,) if conn.credential_version else ()),
                 conn.discovery_type,
                 conn.registry_provider,
                 *(
@@ -133,13 +142,29 @@ def resolve(model):
             if model.provider_output_limit is not None
             else {},
         ),
+        ("manual", model.metadata_overrides),
         ("manual", model.capability_overrides),
     ):
         for key, value in layer.items():
             if (
                 not model.auto_thinking
                 and source in ("provider", "registry", "probe")
-                and key not in FLAGS + LIMITS
+                and key
+                not in FLAGS
+                + LIMITS
+                + (
+                    "model_type",
+                    "input_modalities",
+                    "output_modalities",
+                    "family",
+                    "organization",
+                    "developer",
+                    "status",
+                    "deprecated",
+                    "endpoints",
+                    "supported_parameters",
+                    "pricing",
+                )
             ):
                 continue
             facts[key], sources[key] = value, source
@@ -158,6 +183,15 @@ def resolve(model):
         if kind in ("openai", "openrouter"):
             facts["wire"] = "native_effort" if kind == "openai" else "router_effort"
             sources["wire"] = "adapter"
+    declared = {}
+    modalities(
+        declared,
+        model.metadata_overrides.get("input_modalities"),
+        model.metadata_overrides.get("output_modalities"),
+    )
+    for key, value in declared.items():
+        if key not in model.capability_overrides:
+            facts[key], sources[key] = value, "manual"
     for key, value in model.reasoning_overrides.items():
         facts[key], sources[key] = value, "manual"
     if facts.get("reasoning") is False:
@@ -311,9 +345,32 @@ def runtime_model(model):
         key: sources.get(key, "unknown")
         for key in ("reasoning", "efforts", "reasoning_mandatory")
     }
+    result.catalog_facts = facts
+    result.catalog_sources = sources
     result.can_stream = facts.get("streaming") is not False
+    result.model_type = model_kind(facts, model.model_id)
+    direct = current_catalog(model).get("provider", {})
     result.can_chat = (
-        facts.get("text_generation") is not False
+        not (
+            model.connection_id
+            and model.connection.discovery_type == "azure"
+            and model.discovery_data
+            and model.metadata_overrides.get("model_type") != "chat"
+        )
+        and not (
+            model.discovery_data
+            and not current_catalog(model)
+            and model.connection_id
+            and model.connection.preset
+        )
+        and direct.get("text_input") is not False
+        and not model.missing_since
+        and result.model_type in ("chat", "unknown")
+        and model_kind(direct, "") in ("chat", "unknown")
+        and direct.get("chat_completions") is not False
+        and direct.get("text_generation") is not False
+        and facts.get("text_input") is not False
+        and facts.get("text_generation") is not False
         and facts.get("chat_completions") is not False
     )
     return result

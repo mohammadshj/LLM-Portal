@@ -19,7 +19,7 @@ def mock_http(handler):
     with patch(
         "portal.providers.httpx.AsyncClient",
         side_effect=lambda **kwargs: cls(
-            transport=httpx.MockTransport(handler), **kwargs
+            **{**kwargs, "transport": httpx.MockTransport(handler)}
         ),
     ):
         yield

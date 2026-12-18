@@ -61,6 +61,7 @@ def scope(conn):
             (
                 conn.base_url.rstrip("/"),
                 conn.api_key_env,
+                *((conn.credential_version,) if conn.credential_version else ()),
                 conn.auth_method,
                 conn.custom_auth_header,
             )
@@ -71,6 +72,9 @@ def scope(conn):
 def method(conn):
     if conn.auth_method != "auto":
         return conn.auth_method
+    native = {"anthropic": "x-api-key", "gemini": "x-goog-api-key", "azure": "api-key"}
+    if conn.discovery_type in native:
+        return native[conn.discovery_type]
     memo = conn.auth_detection
     return (
         memo["method"]
@@ -85,6 +89,8 @@ def headers(conn, key, selected=None):
     if not key.isascii() or not key.isprintable():
         raise ValidationError("مقدار کلید در محیط سرور نامعتبر است.")
     selected = selected or method(conn)
+    if selected == "api-key":
+        return {"api-key": key}
     if selected == "custom":
         validate_custom(conn.custom_auth_header)
         return {conn.custom_auth_header: key}

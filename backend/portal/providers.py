@@ -3,13 +3,13 @@
 import asyncio
 import json
 import logging
-import os
 import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from . import connection_auth
+from . import adapters
+from .discovery_http import credential, DiscoveryError, PinnedTransport
 
 import httpx
 from django.conf import settings
@@ -112,18 +112,12 @@ def _target(model, messages, level=None):
             "تنظیمات اتصال سرویس مدل معتبر نیست.", code="configuration"
         ) from None
     headers = {"Accept-Encoding": "identity"}
-    if connection.api_key_env:
-        key = os.environ.get(connection.api_key_env, "").strip()
-        if not key:
-            raise ProviderError(
-                "کلید این اتصال در محیط سرور تنظیم نشده است.", code="configuration"
-            )
-        try:
-            headers.update(connection_auth.headers(connection, key))
-        except ValidationError:
-            raise ProviderError(
-                "اعتبارنامهٔ اتصال معتبر نیست.", code="configuration"
-            ) from None
+    try:
+        headers.update(adapters.chat_headers(connection, credential(connection)))
+    except (ValidationError, DiscoveryError):
+        raise ProviderError(
+            "کلید این اتصال در محیط سرور تنظیم نشده است.", code="configuration"
+        ) from None
     if not hasattr(model, "reasoning_profile"):
         model = runtime_model(model)
     try:
@@ -139,10 +133,10 @@ def _target(model, messages, level=None):
             "تنظیم استدلال برای این مدل مجاز نیست.", code="configuration"
         ) from None
     return (
-        f"{connection.base_url}/chat/completions",
+        adapters.chat_url(connection),
         headers,
         {
-            "model": model.model_id,
+            "model": adapters.chat_id(connection, model.model_id),
             "messages": messages,
             **fragment,
             model.output_parameter: model.max_output_tokens,
@@ -432,7 +426,10 @@ async def stream_complete(model, messages, level=None):
                 payload["stream_options"] = {"include_usage": True}
         async with asyncio.timeout(settings.LLM_TOTAL_TIMEOUT):
             async with httpx.AsyncClient(
-                timeout=_timeout(), follow_redirects=False
+                timeout=_timeout(),
+                follow_redirects=False,
+                trust_env=False,
+                transport=PinnedTransport(trust_env=False),
             ) as client:
                 async with client.stream(
                     "POST", url, headers=headers, json=payload

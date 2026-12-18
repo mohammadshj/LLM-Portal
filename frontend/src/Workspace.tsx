@@ -17,7 +17,7 @@ import {
   Menu,
   PanelRightOpen,
   Plus,
-  Settings2,
+  Settings,
 } from "lucide-react";
 import { api, refreshCsrf } from "./api";
 import { ChatComposer } from "./ChatComposer";
@@ -51,6 +51,8 @@ export function Workspace({
   selectTheme,
   toggle,
   initialUser,
+  visible,
+  onSettings,
   onLogout,
 }: {
   theme: "light" | "dark";
@@ -58,6 +60,8 @@ export function Workspace({
   selectTheme: (v: "light" | "dark" | "system") => void;
   toggle: () => void;
   initialUser: User;
+  visible: boolean;
+  onSettings: () => void;
   onLogout: () => void;
 }) {
   const [user, setUser] = useState(initialUser);
@@ -90,6 +94,7 @@ export function Workspace({
   const history = useHistory();
   const positions = useRef(new Map<number, { top: number; follow: boolean }>());
   const usageVersion = useRef(0);
+  const returning = useRef(false);
 
   const life = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -127,6 +132,15 @@ export function Workspace({
     }
   }, []);
   useEffect(() => {
+    if (!visible) {
+      returning.current = true;
+      return;
+    }
+    if (returning.current) {
+      returning.current = false;
+      void refreshUsage();
+      setRetryModels((v) => v + 1);
+    }
     const refresh = () => {
       if (!document.hidden) {
         void refreshUsage();
@@ -139,7 +153,7 @@ export function Workspace({
       window.removeEventListener("focus", refresh);
       window.clearInterval(timer);
     };
-  }, [refreshUsage]);
+  }, [refreshUsage, visible]);
   const chats = useChats(
     history.refresh,
     refreshUsage,
@@ -260,6 +274,10 @@ export function Workspace({
       themeChoice={themeChoice}
       selectTheme={selectTheme}
       onReport={openReport}
+      onSettings={() => {
+        setDrawer(false);
+        onSettings();
+      }}
       history={history}
       activeId={activeId}
       busy={chats.busy}
@@ -300,6 +318,16 @@ export function Workspace({
           >
             <Plus />
           </button>
+          {user.is_staff && (
+            <button
+              className="icon"
+              title="تنظیمات"
+              aria-label="تنظیمات"
+              onClick={onSettings}
+            >
+              <Settings />
+            </button>
+          )}
         </aside>
       ) : (
         side
@@ -338,16 +366,6 @@ export function Workspace({
               >
                 <ChartColumn />
               </button>
-              {user.is_staff && (
-                <a
-                  className="icon"
-                  href="/admin/"
-                  aria-label="مدیریت سامانه"
-                  title="مدیریت سامانه"
-                >
-                  <Settings2 />
-                </a>
-              )}
             </>
             <ThemeToggle theme={theme} toggle={toggle} />
           </div>

@@ -64,7 +64,11 @@ def grant_default_models(sender, instance, created, raw, using, **kwargs):
 
 
 class ModelConnection(models.Model):
-    """Configuration only: the actual API key stays in the server environment."""
+    """One endpoint with either a sealed credential or an environment reference."""
+
+    preset = models.SlugField(blank=True, editable=False)
+    encrypted_key = models.TextField(blank=True, editable=False)
+    credential_version = models.PositiveIntegerField(default=0, editable=False)
 
     name = models.CharField(max_length=100, unique=True, verbose_name="نام اتصال")
     base_url = models.URLField(
@@ -101,6 +105,9 @@ class ModelConnection(models.Model):
             ("compatible", "OpenAI-compatible"),
             ("openai", "OpenAI Chat Completions"),
             ("openrouter", "OpenRouter"),
+            ("anthropic", "Anthropic"),
+            ("gemini", "Gemini"),
+            ("azure", "Azure OpenAI v1"),
             ("ollama", "Ollama"),
             ("lmstudio", "LM Studio"),
         ],
@@ -130,6 +137,12 @@ class ModelConnection(models.Model):
         if self.api_key_env:
             validate_key_env(self.api_key_env)
         self.base_url = self.base_url.rstrip("/")
+        if self.encrypted_key:
+            from .credentials import unseal
+
+            if self.api_key_env:
+                raise ValidationError("فقط یک منبع کلید مجاز است.")
+            unseal(self)
 
     def __str__(self):
         return self.name
@@ -207,6 +220,8 @@ class LanguageModel(models.Model):
     capability_reviewed_at = models.DateTimeField(null=True, editable=False)
     catalog_seen_at = models.DateTimeField(null=True, editable=False)
     probe_data = models.JSONField(default=dict, editable=False)
+    metadata_overrides = models.JSONField(default=dict, blank=True, editable=False)
+    missing_since = models.DateTimeField(null=True, editable=False)
     discovery_data = models.JSONField(default=dict, editable=False)
     reasoning_overrides = models.JSONField(default=dict, blank=True)
     capability_overrides = models.JSONField(
@@ -278,7 +293,17 @@ class LanguageModel(models.Model):
         return self.name
 
 
+class SyncHistory(models.Model):
+    connection = models.ForeignKey(
+        ModelConnection, on_delete=models.CASCADE, related_name="sync_history"
+    )
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(auto_now_add=True)
+    summary = models.JSONField()
+
+
 class RegistrySnapshot(models.Model):
+    version = models.CharField(max_length=64, blank=True, editable=False)
     provider_id = models.SlugField(max_length=100, primary_key=True)
     fetched_at = models.DateTimeField()
     models = models.JSONField()

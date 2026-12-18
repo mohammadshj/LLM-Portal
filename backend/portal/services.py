@@ -231,7 +231,10 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
         minimum_output = max(
             1, model.adaptive_min_output or 1, settings.get("budget", 0) + 1
         )
-        available = model.context_window - minimum_output
+        available = min(
+            model.context_window - minimum_output,
+            model.catalog_facts.get("max_input_tokens", model.context_window),
+        )
         prior = Message.objects.filter(
             conversation=chat,
             role="assistant",
@@ -269,7 +272,7 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
         model.max_output_tokens = min(
             model.max_output_tokens, model.context_window - bound
         )
-        if model.max_output_tokens < minimum_output:
+        if bound > available or model.max_output_tokens < minimum_output:
             raise ValidationError(
                 "فضای کافی برای ورودی و حداقل خروجی مدل باقی نمانده است. پیام را کوتاه کنید یا گفتگوی تازه بسازید."
             )

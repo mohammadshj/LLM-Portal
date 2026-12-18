@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .capabilities import runtime_model
+from .model_catalog import describe_model
 from .models import Conversation, LanguageModel, Message
 
 
@@ -13,24 +14,16 @@ class ModelSerializer(serializers.ModelSerializer):
     reasoning_supported = serializers.BooleanField(read_only=True, allow_null=True)
 
     def to_representation(self, instance):
-        model = runtime_model(instance)
+        model = (
+            instance if hasattr(instance, "catalog_facts") else runtime_model(instance)
+        )
         data = super().to_representation(model)
         if (
             self.context.get("request")
             and self.context["request"].query_params.get("catalog") == "1"
         ):
-            conn = instance.connection
             data["reasoning_sources"] = model.reasoning_sources
-            data["provider_group"] = (
-                conn.get_discovery_type_display()
-                if conn
-                else instance.get_provider_display()
-            )
-            data["available"] = (
-                model.can_chat
-                and data["reasoning_profile"]["available"]
-                and (instance.provider == "demo" or bool(conn and conn.enabled))
-            )
+            data.update(describe_model(instance, model))
         return data
 
     class Meta:

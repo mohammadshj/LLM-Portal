@@ -9,6 +9,7 @@ import { Brand } from "./ui";
 import { Eye, EyeOff } from "lucide-react";
 import { ThemeSettings, useTheme } from "./ThemeToggle";
 
+const Providers = lazy(() => import("./Providers"));
 const Workspace = lazy(() =>
   import("./Workspace").then((module) => ({ default: module.Workspace })),
 );
@@ -50,7 +51,7 @@ function App() {
   const path = location.pathname.replace(/\/+$/, "") || "/";
   const legacyReport =
     path === "/" && new URLSearchParams(location.search).has("billing");
-  if (path !== "/chat" && !legacyReport)
+  if (path !== "/providers" && path !== "/chat" && !legacyReport)
     return (
       <PublicPortal
         path={path}
@@ -125,6 +126,12 @@ function App() {
           </section>
         </div>
       </main>
+    );
+  if (path === "/providers")
+    return (
+      <Suspense fallback={<p role="status">دریافت سرویس‌ها…</p>}>
+        <Providers theme={theme} toggle={toggle} />
+      </Suspense>
     );
   return (
     <Suspense

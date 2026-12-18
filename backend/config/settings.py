@@ -127,3 +127,8 @@ DISCOVERY_LOCAL_ORIGINS = frozenset(
 DISCOVERY_REGISTRY_OFFLINE = (
     os.getenv("LLM_DISCOVERY_REGISTRY_OFFLINE", "").lower() == "true"
 )
+
+# First key writes, all keys read. Deliberately independent of Django signing.
+LLM_CREDENTIAL_KEYS = [
+    k.strip() for k in os.getenv("LLM_CREDENTIAL_KEYS", "").split(",") if k.strip()
+]

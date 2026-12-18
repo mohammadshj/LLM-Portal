@@ -12,7 +12,9 @@ const root = path.resolve(__dirname, "../..");
 const base = process.env.PORTAL_TEST_URL || "http://127.0.0.1:8080";
 const user = "stream_test_" + randomBytes(6).toString("hex");
 const password = randomBytes(24).toString("hex");
-const backend = ["compose", "exec", "-T", "backend"];
+const local = process.env.PORTAL_TEST_LOCAL === "1";
+const runner = local ? "python" : "docker";
+const backend = local ? [] : ["compose", "exec", "-T", "backend", "python"];
 const timeout = 12000;
 const stopLabel = "توقف پاسخ‌های این گفتگو";
 
@@ -24,11 +26,10 @@ function django(code, params = {}) {
     ")\n" +
     code;
   return execFileSync(
-    "docker",
+    runner,
     [
       ...backend,
-      "python",
-      "manage.py",
+      local ? "backend/manage.py" : "manage.py",
       "shell",
       "-c",
       "import sys; exec(sys.stdin.read())",
@@ -118,10 +119,9 @@ async function run() {
     500,
   );
   const provider = spawn(
-    "docker",
+    runner,
     [
       ...backend,
-      "python",
       "-u",
       "-c",
       readFileSync(path.join(__dirname, "gated_provider.py"), "utf8"),
@@ -1073,7 +1073,7 @@ User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=T
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: separate reasoning deltas, independent effort settings, reload, mobile and themes; streamed three independent chats through Nginx. Stop closed only B upstream. Three comparison models ran concurrently; synchronized catalog efforts reached the provider through the live selector. Edited and restored a three-model branch without extra provider calls; verified streamed math, literal code and RTL mobile layout in both themes.",
+      "PASS: separate reasoning deltas, independent effort settings, reload, mobile and themes; streamed three independent chats through the test portal. Stop closed only B upstream. Three comparison models ran concurrently; synchronized catalog efforts reached the provider through the live selector. Edited and restored a three-model branch without extra provider calls; verified streamed math, literal code and RTL mobile layout in both themes.",
     );
   } finally {
     try {

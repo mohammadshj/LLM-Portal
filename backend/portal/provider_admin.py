@@ -1,6 +1,8 @@
 """Session-authenticated provider workspace. Never serialize a connection model wholesale."""
 
-from django.contrib.admin.models import LogEntry, ADDITION, CHANGE
+from django.contrib.auth.models import Group
+from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count
@@ -33,15 +35,12 @@ from .provider_registry import PRESETS
 from .probing import check_non_chat
 from .reasoning_contracts import WIRE
 from .serializers import ModelSerializer
+from .thinking import POLICIES
 
 
-def audit(user, obj, message, created=False):
-    LogEntry.objects.log_actions(
-        user_id=user.pk,
-        queryset=[obj],
-        action_flag=ADDITION if created else CHANGE,
-        change_message=message,
-    )
+from .admin_common import audit, selected, page, ids
+from .billing_reports import number_param
+from . import billing
 
 
 CONNECTION_FIELDS = (
@@ -97,8 +96,12 @@ def editor(model):
     data = current_catalog(model)
     return {
         **card(model),
-        "check_version": connection_signature(model.connection),
-        "check_available": model.connection.enabled
+        "groups": list(model.allowed_groups.values_list("pk", flat=True)),
+        "check_version": connection_signature(model.connection)
+        if model.connection_id
+        else "",
+        "check_available": bool(model.connection_id)
+        and model.connection.enabled
         and model.connection.discovery_type != "anthropic"
         and not model.missing_since
         and runtime_model(model).model_type in ("embedding", "moderation"),
@@ -109,6 +112,13 @@ def editor(model):
         "canonical_provider": model.canonical_provider,
         "context_window": model.context_window,
         "max_output_tokens": model.max_output_tokens,
+        "adaptive_min_output": model.adaptive_min_output,
+        "tokenizer_name": model.tokenizer_name,
+        "output_parameter": model.output_parameter,
+        "stream_usage_option": model.stream_usage_option,
+        "framing_tokens": model.framing_tokens,
+        "reasoning_policy": model.reasoning_policy,
+        "auto_thinking": model.auto_thinking,
         "default_for_new_accounts": model.default_for_new_accounts,
         "evidence": capability_details(model),
         "detected": {
@@ -176,6 +186,22 @@ class ModelInput(serializers.Serializer):
     max_output_tokens = serializers.IntegerField(
         min_value=1, max_value=2147483647, required=False
     )
+    adaptive_min_output = serializers.IntegerField(
+        min_value=1, max_value=2147483647, allow_null=True, required=False
+    )
+    tokenizer_name = serializers.SlugField(
+        max_length=50, required=False, allow_blank=True
+    )
+    output_parameter = serializers.ChoiceField(
+        choices=LanguageModel._meta.get_field("output_parameter").choices,
+        required=False,
+    )
+    stream_usage_option = serializers.BooleanField(required=False)
+    framing_tokens = serializers.IntegerField(
+        min_value=32, max_value=4096, required=False
+    )
+    reasoning_policy = serializers.ChoiceField(choices=POLICIES, required=False)
+    auto_thinking = serializers.BooleanField(required=False)
     input_price_per_million_rial = serializers.IntegerField(
         min_value=0, max_value=10**12, allow_null=True, required=False
     )
@@ -191,13 +217,31 @@ class ModelInput(serializers.Serializer):
     metadata = serializers.DictField(required=False)
     flags = serializers.DictField(required=False)
     reasoning = serializers.DictField(required=False)
-    add_accounts = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), required=False
+    add_accounts = ids(required=False)
+    remove_accounts = ids(required=False)
+    groups = ids(required=False)
+    input_toman = serializers.DecimalField(
+        max_digits=13, decimal_places=1, min_value=0, required=False, allow_null=True
     )
-    remove_accounts = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), required=False
+    output_toman = serializers.DecimalField(
+        max_digits=13, decimal_places=1, min_value=0, required=False, allow_null=True
     )
     reset = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        for side in ("input", "output"):
+            key = side + "_toman"
+            target = side + "_price_per_million_rial"
+            if key in attrs:
+                if target in attrs:
+                    raise serializers.ValidationError("واحد تکراری")
+                value = attrs.pop(key)
+                attrs[target] = (
+                    billing.rial(value, billing.MAX_PRICE)
+                    if value is not None
+                    else None
+                )
+        return attrs
 
     def validate_metadata(self, data):
         for k, v in data.items():
@@ -238,7 +282,9 @@ def change_model(user, conn, body):
     data = form.validated_data
     mid = body.get("model_pk")
     model = (
-        get_object_or_404(conn.models.select_for_update(), pk=mid)
+        get_object_or_404(
+            LanguageModel.objects.select_for_update().filter(connection=conn), pk=mid
+        )
         if mid
         else LanguageModel(
             connection=conn,
@@ -252,6 +298,15 @@ def change_model(user, conn, body):
     )
     if mid and model.model_id != data["model_id"]:
         raise ValidationError("شناسهٔ مسیر موجود قابل تغییر نیست. مدل دیگری اضافه کنید.")
+    changes = ["ویرایش مدل" if mid else "ایجاد مدل"]
+    if any(
+        key in data and data[key] != getattr(model, key)
+        for key in ("input_price_per_million_rial", "output_price_per_million_rial")
+    ):
+        changes.append("تغییر تعرفه")
+    if model.enabled != data["enabled"]:
+        changes.append("انتشار" if data["enabled"] else "توقف انتشار")
+    groups = data.pop("groups", None)
     add, remove = data.pop("add_accounts", []), data.pop("remove_accounts", [])
     model.metadata_overrides = data.pop("metadata", model.metadata_overrides)
     model.capability_overrides = data.pop("flags", model.capability_overrides)
@@ -275,11 +330,15 @@ def change_model(user, conn, body):
     model.full_clean()
     publishable(model)
     model.save()
+    if groups is not None:
+        model.allowed_groups.set(selected(Group.objects, groups))
     if add:
-        model.allowed_accounts.add(*Account.objects.filter(pk__in=add))
+        model.allowed_accounts.add(*selected(Account.objects, add))
     if remove:
         model.allowed_accounts.remove(*remove)
-    audit(user, model, "تنظیم مدل، انتشار، تعرفه و دسترسی", not mid)
+    if add or remove or groups is not None:
+        changes.append("تنظیم دسترسی")
+    audit(user, model, "، ".join(changes), not mid)
     return {"id": model.pk}
 
 
@@ -290,6 +349,42 @@ class ProviderAdmin(APIView):
 
     def get(self, request):
         params = request.query_params
+        if "catalog" in params:
+            rows = LanguageModel.objects.select_related("connection").order_by(
+                "name", "pk"
+            )
+            if q := params.get("q", "").strip()[:150]:
+                rows = rows.filter(
+                    Q(name__icontains=q)
+                    | Q(model_id__icontains=q)
+                    | Q(connection__name__icontains=q)
+                )
+            if connection := number_param(params, "provider"):
+                rows = rows.filter(connection_id=connection)
+            if params.get("provider_type") == "demo":
+                rows = rows.filter(provider="demo")
+            if params.get("status") in ("enabled", "disabled"):
+                rows = rows.filter(enabled=params["status"] == "enabled")
+            if params.get("status") == "unpriced":
+                rows = rows.filter(
+                    Q(input_price_per_million_rial=None)
+                    | Q(output_price_per_million_rial=None)
+                )
+            if params.get("status") == "missing":
+                rows = rows.filter(missing_since__isnull=False)
+            if flag := params.get("flag"):
+                if flag not in FLAGS:
+                    return Response(status=400)
+                # The effective value includes scoped probes and manual overrides.
+                # Resolve in batches, never fetch a separate connection for each model.
+                keys = [
+                    m.pk
+                    for m in rows.iterator(chunk_size=200)
+                    if runtime_model(m).catalog_facts.get(flag) is True
+                ]
+                rows = rows.filter(pk__in=keys)
+            serializer = ModelSerializer()
+            return Response(page(rows, params, lambda m: card(m, serializer)))
         if "accounts" in params:
             rows = Account.objects.filter(
                 user__username__icontains=params["accounts"]
@@ -304,7 +399,6 @@ class ProviderAdmin(APIView):
                     get_object_or_404(
                         LanguageModel.objects.select_related("connection"),
                         pk=params["model"],
-                        connection__isnull=False,
                     )
                 )
             )
@@ -337,6 +431,7 @@ class ProviderAdmin(APIView):
                 ),
                 "auth": dict(ModelConnection._meta.get_field("auth_method").choices),
                 "wires": list(WIRE),
+                "policies": dict(POLICIES),
             }
         )
 
@@ -360,6 +455,11 @@ class ProviderAdmin(APIView):
             )
         except ValidationError as exc:
             return Response({"detail": " ".join(exc.messages)}, status=400)
+        except ProtectedError:
+            return Response(
+                {"detail": "به دلیل وابستگی مدل یا سابقهٔ استفاده، حذف مجاز نیست."},
+                status=409,
+            )
         except IntegrityError:
             return Response(
                 {"detail": "نام اتصال یا شناسهٔ مدل تکراری است."}, status=409
@@ -374,6 +474,26 @@ class ProviderAdmin(APIView):
                 type(body[key]) is not int or not 1 <= body[key] < 2**63
             ):
                 raise ValidationError("شناسه نامعتبر است.")
+        if action == "delete_model" and body.get("confirm") is True:
+            with transaction.atomic():
+                model = get_object_or_404(
+                    LanguageModel.objects.select_for_update(),
+                    pk=body.get("model_pk"),
+                    connection_id=pk,
+                )
+                if model.enabled or model.model_id != body.get("model_id"):
+                    raise ValidationError(
+                        "فقط مدل غیرفعال با شناسهٔ مطابق قابل حذف است."
+                    )
+                audit(user, model, "حذف مدل", deleted=True)
+                model.delete()
+                return {"deleted": True}
+        if action == "publish_catalog" and body.get("confirm") is True:
+            with transaction.atomic():
+                return publish(user, LanguageModel.objects.all(), body)
+        if action == "model" and pk is None and body.get("model_pk"):
+            with transaction.atomic():
+                return change_model(user, None, body)
         if not pk and action not in ("preview", "test", "save"):
             raise ValidationError("ابتدا اتصال را ذخیره کنید.")
         if action == "probe":
@@ -388,7 +508,10 @@ class ProviderAdmin(APIView):
             audit(user, model, "آزمون سازگاری مدل غیرگفتگویی")
             return {"accepted": True}
         if action == "sync":
-            return sync_models(get_object_or_404(ModelConnection, pk=pk).pk)
+            conn = get_object_or_404(ModelConnection, pk=pk)
+            result = sync_models(conn.pk)
+            audit(user, conn, "همگام‌سازی فهرست مدل‌ها")
+            return result
         if action in ("preview", "test", "check"):
             conn = (
                 get_object_or_404(ModelConnection, pk=pk)
@@ -413,6 +536,16 @@ class ProviderAdmin(APIView):
                 if pk
                 else ModelConnection(api_key_env="")
             )
+            if (
+                action == "delete"
+                and pk
+                and body.get("confirm") is True
+                and body.get("version") == connection_signature(conn)
+                and body.get("name") == conn.name
+            ):
+                audit(user, conn, "حذف اتصال", deleted=True)
+                conn.delete()
+                return {"deleted": True}
             if action == "save":
                 if pk and body.get("version") != connection_signature(conn):
                     raise DiscoveryError("changed")
@@ -423,26 +556,27 @@ class ProviderAdmin(APIView):
             if action == "model":
                 return change_model(user, conn, body)
             if action == "publish":
-                ids = body.get("models")
-                enabled = body.get("enabled")
-                if (
-                    type(enabled) is not bool
-                    or not isinstance(ids, list)
-                    or not ids
-                    or not all(type(i) is int for i in ids)
-                ):
-                    raise ValidationError("انتخاب مدل‌ها معتبر نیست.")
-                models = list(conn.models.select_for_update().filter(pk__in=ids))
-                if len(models) != len(set(ids)):
-                    raise ValidationError("انتخاب مدل‌ها تغییر کرده است.")
-                for model in models:
-                    model.enabled = enabled
-                    publishable(model)
-                conn.models.filter(pk__in=ids).update(enabled=enabled)
-                audit(
-                    user,
-                    conn,
-                    ("انتشار" if enabled else "توقف انتشار") + f" {len(models)} مدل",
-                )
-                return {"count": len(models)}
+                return publish(user, conn.models, body)
         raise ValidationError("عملیات نامعتبر است.")
+
+
+def publish(user, rows, body):
+    ids = body.get("models")
+    enabled = body.get("enabled")
+    if (
+        type(enabled) is not bool
+        or not isinstance(ids, list)
+        or not ids
+        or not all(type(i) is int and 0 < i < 2**63 for i in ids)
+    ):
+        raise ValidationError("انتخاب مدل‌ها معتبر نیست.")
+    models = selected(
+        rows.select_related("connection").select_for_update(of=("self",)), ids
+    )
+    for model in models:
+        model.enabled = enabled
+        publishable(model)
+    rows.filter(pk__in=ids).update(enabled=enabled)
+    for model in models:
+        audit(user, model, "انتشار مدل" if enabled else "توقف انتشار مدل")
+    return {"count": len(models)}

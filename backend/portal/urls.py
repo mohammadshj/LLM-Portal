@@ -2,9 +2,25 @@ from django.urls import path
 
 from . import views
 from .provider_admin import ProviderAdmin
-from . import billing_reports
+from . import billing_reports, access_admin, operations_admin
 
 urlpatterns = [
+    path("admin/overview/", operations_admin.Overview.as_view()),
+    path("admin/system/", operations_admin.System.as_view()),
+    path("admin/logs/", operations_admin.Activity.as_view()),
+    path("admin/transactions/<int:pk>/", operations_admin.Posting.as_view()),
+    path("admin/users/", access_admin.Users.as_view()),
+    path("admin/users/<int:pk>/", access_admin.Users.as_view()),
+    path("admin/groups/", access_admin.Groups.as_view()),
+    path("admin/groups/<int:pk>/", access_admin.Groups.as_view()),
+    *[
+        path(f"admin/options/{kind}/", access_admin.Options.as_view(), {"kind": kind})
+        for kind in ("groups", "permissions", "models")
+    ],
+    *[
+        path(f"admin/{kind}/", access_admin.BatchAction.as_view(), {"kind": kind})
+        for kind in ("credit", "grants")
+    ],
     path("admin/providers/", ProviderAdmin.as_view()),
     path("auth/csrf/", views.csrf),
     path("auth/login/", views.sign_in),

@@ -24,11 +24,13 @@ from .capabilities import (
 from .reasoning_admin import TITLES
 from .probe_admin import probe_view, reset_view
 from . import billing
+from .access_admin import cancel_turns, change_grants, by_balance, by_model_grant
+from .admin_common import audit
 from .billing_admin import PriceForm, money_field, manage_credit, ledger_link
-from django.db.models import Sum, Count, Max, Q, F
+from django.db.models import Sum, Count, Max, Q
 from .discovery import sync_models
 from .discovery_http import DiscoveryError, ERRORS
-from .models import Account, LanguageModel, Message, ModelConnection, SystemSettings
+from .models import Account, LanguageModel, ModelConnection, SystemSettings
 
 
 def model_selection_field():
@@ -37,7 +39,7 @@ def model_selection_field():
         queryset=LanguageModel.objects.order_by("name", "pk"),
         required=False,
         widget=FilteredSelectMultiple("مدل‌ها", False),
-        help_text="انتخاب خالی یعنی بدون مجوز. مدیر کل به همهٔ مدل‌های فعال دسترسی دارد.",
+        help_text="انتخاب خالی فقط مجوزهای مستقیم را پاک می‌کند. مدیر کل به همهٔ مدل‌های فعال دسترسی دارد.",
     )
 
 
@@ -85,20 +87,7 @@ class BalanceFilter(admin.SimpleListFilter):
         return [("empty", "تمام‌شده"), ("low", "کمتر یا برابر ده درصد")]
 
     def queryset(self, request, queryset):
-        if self.value() not in ("empty", "low"):
-            return queryset
-        rows = queryset.annotate(
-            available=F("account__credit_limit_rial")
-            - F("account__credit_used_rial")
-            - F("account__credit_reserved_rial")
-        )
-        return (
-            rows.filter(available=0)
-            if self.value() == "empty"
-            else rows.filter(
-                available__gt=0, available__lte=F("account__credit_limit_rial") / 10
-            )
-        )
+        return by_balance(queryset, self.value())
 
 
 class ModelAccessFilter(admin.SimpleListFilter):
@@ -117,9 +106,7 @@ class ModelAccessFilter(admin.SimpleListFilter):
             return queryset
         if self.value() not in {str(pk) for pk, _ in self.lookup_choices}:
             return queryset.none()
-        return queryset.filter(
-            Q(is_superuser=True) | Q(account__allowed_models=self.value())
-        ).distinct()
+        return by_model_grant(queryset, self.value())
 
 
 class BulkModelAccessForm(forms.Form):
@@ -146,17 +133,14 @@ def manage_model_access(modeladmin, request, queryset):
         operation = form.cleaned_data["operation"]
         with transaction.atomic():
             accounts = (
-                Account.objects.select_for_update()
+                Account.objects.select_related("user")
+                .select_for_update(of=("self",))
                 .filter(user__in=queryset)
                 .order_by("pk")
             )
+            change_grants(accounts, operation, models)
             for account in accounts:
-                if operation == "add":
-                    account.allowed_models.add(*models)
-                elif operation == "remove":
-                    account.allowed_models.remove(*models)
-                else:
-                    account.allowed_models.set(models)
+                audit(request.user, account, "تغییر گروهی دسترسی مستقیم مدل")
         modeladmin.message_user(request, "دسترسی کاربران به‌روزرسانی شد.")
         return None
     return TemplateResponse(
@@ -239,7 +223,7 @@ class PortalUserAdmin(UserAdmin):
             super()
             .get_queryset(request)
             .select_related("account")
-            .prefetch_related("account__allowed_models")
+            .prefetch_related("account__allowed_models", "groups__portal_models")
             .annotate(
                 last_usage=Max(
                     "credit_entries__created_at", filter=Q(credit_entries__kind="usage")
@@ -251,10 +235,10 @@ class PortalUserAdmin(UserAdmin):
     def model_access_label(self, obj):
         if obj.is_superuser:
             return "همهٔ مدل‌های فعال"
-        return (
-            "، ".join(m.name for m in obj.account.allowed_models.all() if m.enabled)
-            or "بدون دسترسی"
-        )
+        models = set(obj.account.allowed_models.all())
+        for group in obj.groups.all():
+            models.update(group.portal_models.all())
+        return "، ".join(sorted(m.name for m in models if m.enabled)) or "بدون دسترسی"
 
     @admin.display(description="آخرین مصرف")
     def last_use(self, obj):
@@ -320,6 +304,10 @@ class PortalUserAdmin(UserAdmin):
             Account.objects.select_for_update().get(user_id=obj.pk)
         if not change or "role" in form.changed_data:
             obj.is_staff = obj.is_superuser = form.cleaned_data["role"] == "admin"
+        if obj.pk == request.user.pk and not (
+            obj.is_staff and obj.is_active and obj.is_superuser
+        ):
+            raise PermissionDenied
         if not change and form.cleaned_data.get("initial_credit") is not None:
             obj.initial_credit_grant = (
                 billing.rial(form.cleaned_data["initial_credit"]),
@@ -330,9 +318,17 @@ class PortalUserAdmin(UserAdmin):
         if not change or "allowed_models" in form.changed_data:
             obj.account.allowed_models.set(form.cleaned_data["allowed_models"])
         if change and not obj.is_active and "is_active" in form.changed_data:
-            Message.objects.filter(
-                conversation__user=obj, role="user", status="running"
-            ).update(cancel_requested=True)
+            cancel_turns(obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return (
+            obj is None or obj.pk != request.user.pk
+        ) and super().has_delete_permission(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        if queryset.filter(pk=request.user.pk).exists():
+            raise PermissionDenied
+        super().delete_queryset(request, queryset)
 
 
 @admin.register(Account)

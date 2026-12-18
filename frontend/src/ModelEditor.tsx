@@ -1,3 +1,4 @@
+import { Choices, useCommit } from "./admin/common";
 import { useEffect, useState } from "react";
 import { Dialog } from "./ui";
 import { labels } from "./ModelCatalog";
@@ -27,14 +28,16 @@ export default function ModelEditor({
   close,
   saved,
 }: {
-  connection: number;
+  connection: number | null;
   id: number;
   registry: Registry;
   close: () => void;
   saved: () => Promise<void>;
 }) {
+  const { ask, dialog } = useCommit();
   const [model, setModel] = useState<FormDataModel>();
   const [users, setUsers] = useState<Account[]>([]);
+  const [groups, setGroups] = useState<number[]>([]);
   const [query, setQuery] = useState("");
   const [grants, setGrants] = useState<Account[]>([]);
   const [error, setError] = useState("");
@@ -73,6 +76,7 @@ export default function ModelEditor({
         .then((m) => {
           setModel(m);
           setGrants(m.accounts);
+          setGroups(m.groups);
         })
         .catch((e) => {
           if (!c.signal.aborted) setError(e.message);
@@ -143,8 +147,18 @@ export default function ModelEditor({
       model_id: field("model_id"),
       enabled: form.has("enabled"),
       default_for_new_accounts: form.has("default"),
-      input_price_per_million_rial: field("input") || null,
-      output_price_per_million_rial: field("output") || null,
+      groups,
+      ...(model && {
+        adaptive_min_output: field("adaptive_min_output") || null,
+        tokenizer_name: field("tokenizer_name"),
+        output_parameter: field("output_parameter"),
+        stream_usage_option: form.has("stream_usage_option"),
+        framing_tokens: Number(field("framing_tokens")),
+        reasoning_policy: field("reasoning_policy"),
+        auto_thinking: form.has("auto_thinking"),
+      }),
+      input_toman: field("input") || null,
+      output_toman: field("output") || null,
       context_window: Number(field("context_window")),
       max_output_tokens: Number(field("max_output_tokens")),
       canonical_model: field("canonical_model"),
@@ -221,7 +235,7 @@ export default function ModelEditor({
               />
             </label>
           </div>
-          <h3>تعرفهٔ فروش · ریال برای یک میلیون توکن</h3>
+          <h3>تعرفهٔ فروش · تومان برای یک میلیون توکن</h3>
           <div className="field-grid">
             <label>
               تعرفه ورودی
@@ -230,8 +244,13 @@ export default function ModelEditor({
                 dir="ltr"
                 name="input"
                 min="0"
-                max="1000000000000"
-                defaultValue={model?.input_price_per_million_rial ?? ""}
+                max="100000000000"
+                step="0.1"
+                defaultValue={
+                  model?.input_price_per_million_rial == null
+                    ? ""
+                    : model.input_price_per_million_rial / 10
+                }
               />
             </label>
             <label>
@@ -241,8 +260,13 @@ export default function ModelEditor({
                 dir="ltr"
                 name="output"
                 min="0"
-                max="1000000000000"
-                defaultValue={model?.output_price_per_million_rial ?? ""}
+                max="100000000000"
+                step="0.1"
+                defaultValue={
+                  model?.output_price_per_million_rial == null
+                    ? ""
+                    : model.output_price_per_million_rial / 10
+                }
               />
             </label>
           </div>
@@ -300,6 +324,12 @@ export default function ModelEditor({
                 ))}
             </div>
           </details>
+          <Choices
+            kind="groups"
+            title="مجوز گروه‌ها"
+            values={groups}
+            change={setGroups}
+          />
           <details open={!id}>
             <summary>مشخصات و لوگو</summary>
             <div className="field-grid">
@@ -410,9 +440,94 @@ export default function ModelEditor({
               )}
             </div>
           </details>
+          {model && (
+            <details>
+              <summary>شمارش توکن و ارسال درخواست</summary>
+              <div className="field-grid">
+                <label>
+                  پارامتر سقف خروجی
+                  <select
+                    dir="ltr"
+                    name="output_parameter"
+                    defaultValue={model.output_parameter}
+                  >
+                    <option>max_tokens</option>
+                    <option>max_completion_tokens</option>
+                  </select>
+                </label>
+                <label>
+                  حداقل خروجی تأییدشده
+                  <input
+                    type="number"
+                    min={1}
+                    name="adaptive_min_output"
+                    placeholder="رزرو کامل"
+                    defaultValue={model.adaptive_min_output ?? ""}
+                  />
+                </label>
+                <label>
+                  نام توکن‌ساز محلی
+                  <input
+                    dir="ltr"
+                    name="tokenizer_name"
+                    maxLength={50}
+                    defaultValue={model.tokenizer_name}
+                  />
+                </label>
+                <label>
+                  حاشیهٔ توکن هر پیام
+                  <input
+                    type="number"
+                    name="framing_tokens"
+                    min={32}
+                    max={4096}
+                    required
+                    defaultValue={model.framing_tokens}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="stream_usage_option"
+                    defaultChecked={model.stream_usage_option}
+                  />{" "}
+                  دریافت آمار مصرف در پاسخ جریانی
+                </label>
+              </div>
+              <small>
+                حداقل خروجی را فقط برای مدلی تعیین کنید که سقف ارسالی را رعایت
+                می‌کند.
+              </small>
+            </details>
+          )}
           <details>
             <summary>تنظیمات استدلال</summary>
             <div className="field-grid">
+              {model && (
+                <>
+                  <label>
+                    نمایش و نگهداری استدلال
+                    <select
+                      name="reasoning_policy"
+                      defaultValue={model.reasoning_policy}
+                    >
+                      {Object.entries(registry.policies).map(([v, title]) => (
+                        <option key={v} value={v}>
+                          {title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="auto_thinking"
+                      defaultChecked={model.auto_thinking}
+                    />{" "}
+                    استفاده از قرارداد کشف‌شده
+                  </label>
+                </>
+              )}
               <label>
                 قرارداد درخواست
                 <select
@@ -513,7 +628,7 @@ export default function ModelEditor({
                     آزمون {model.model_type} با تأیید هزینه
                   </button>
                 ))}
-              {model.can_chat && (
+              {model.can_chat && connection && (
                 <a
                   href={
                     "/admin/portal/languagemodel/" + id + "/verify-reasoning/"
@@ -532,6 +647,32 @@ export default function ModelEditor({
                 {error}
               </p>
             )}
+            {model && !model.enabled && (
+              <button
+                className="adm-danger"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  ask({
+                    path: "providers/",
+                    text:
+                      "مدل غیرفعال «" +
+                      model.name +
+                      "» و مجوزهای آن حذف شوند؟ حذف مدل دارای سابقه ممکن نیست.",
+                    body: {
+                      action: "delete_model",
+                      id: connection,
+                      model_pk: id,
+                      model_id: model.model_id,
+                    },
+                    danger: true,
+                    done: () => void saved().catch((e) => setError(e.message)),
+                  })
+                }
+              >
+                حذف مدل
+              </button>
+            )}
             <button className="primary" disabled={busy}>
               ذخیرهٔ مدل
             </button>
@@ -540,6 +681,7 @@ export default function ModelEditor({
       ) : (
         <p role="status">{error || "در حال دریافت…"}</p>
       )}
+      {dialog}
     </Dialog>
   );
 }

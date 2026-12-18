@@ -1700,3 +1700,6 @@ dialog::backdrop {
 }
 
 .brand-home { display: inline-flex; text-decoration: none; }
+
+.open-settings {justify-content:start;background:transparent;border-color:transparent;padding-inline:6px}
+.open-settings svg {width:19px;height:19px}

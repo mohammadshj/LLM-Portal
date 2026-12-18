@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ block.super }} | {{ portal_brand.organization }}{% endblock %}
 {% block branding %}
-{% if user.is_superuser %}<a href="/providers/">مدیریت سرویس‌ها و مدل‌ها</a>{% endif %}
+{% if user.is_superuser %}<a href="/settings/">تنظیمات</a> · <a href="/settings/providers/">مدیریت سرویس‌ها و مدل‌ها</a>{% endif %}
 <div id="site-name">
   <a href="{% url 'admin:index' %}" class="portal-admin-brand">
     <img class="light-logo" src="{% static 'brand/' %}{{ portal_brand.symbol }}" height="32" alt="">

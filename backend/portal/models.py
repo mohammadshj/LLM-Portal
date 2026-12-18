@@ -149,6 +149,12 @@ class ModelConnection(models.Model):
 
 
 class LanguageModel(models.Model):
+    allowed_groups = models.ManyToManyField(
+        "auth.Group",
+        related_name="portal_models",
+        blank=True,
+        verbose_name="گروه‌های مجاز",
+    )
     input_price_per_million_rial = models.PositiveBigIntegerField(
         null=True, blank=True, validators=[MaxValueValidator(10**12)]
     )
@@ -522,6 +528,7 @@ class CreditTransaction(models.Model):
     reserved_rial = models.PositiveBigIntegerField(default=0)
     calculated_rial = models.PositiveBigIntegerField(null=True)
     uncovered_rial = models.PositiveBigIntegerField(default=0)
+    cached_input_tokens = models.PositiveIntegerField(null=True, editable=False)
     input_tokens = models.PositiveIntegerField(null=True)
     output_tokens = models.PositiveIntegerField(null=True)
     reasoning_tokens = models.PositiveIntegerField(null=True)

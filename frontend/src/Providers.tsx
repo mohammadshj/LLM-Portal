@@ -1,6 +1,6 @@
+import { useCommit } from "./admin/common";
 import { useEffect, useRef, useState } from "react";
 import {
-  ChevronLeft,
   Eye,
   EyeOff,
   Plus,
@@ -21,7 +21,7 @@ import {
   labels,
   matches,
 } from "./ModelCatalog";
-import { ThemeToggle } from "./ThemeToggle";
+
 import { number } from "./ui";
 import {
   get,
@@ -78,13 +78,7 @@ function Status({ summary: s }: { summary: Summary }) {
   );
 }
 
-export default function Providers({
-  theme,
-  toggle,
-}: {
-  theme: "light" | "dark";
-  toggle: () => void;
-}) {
+export default function Providers() {
   const [registry, setRegistry] = useState<Registry>();
   const [feedback, setFeedback] = useState("");
   const [target, setTarget] = useState<string>("");
@@ -95,7 +89,13 @@ export default function Providers({
     setRegistry(result);
     setFeedback(message);
     setTarget((old) =>
-      id ? String(id) : old || String(result.connections[0]?.id || "nvidia"),
+      id
+        ? String(id)
+        : old &&
+            (result.connections.some((c) => String(c.id) === old) ||
+              result.presets.some((p) => p.preset === old))
+          ? old
+          : String(result.connections[0]?.id || "nvidia"),
     );
   }
   useEffect(() => {
@@ -112,16 +112,7 @@ export default function Providers({
   const shown = (v: string) =>
     v.toLowerCase().includes(query.trim().toLowerCase());
   return (
-    <main className="providers">
-      <header>
-        <a href="/admin/">
-          <ChevronLeft />
-          مدیریت سامانه
-        </a>
-        <h1>سرویس‌ها و مدل‌ها</h1>
-        <a href="/chat">گفتگو</a>
-        <ThemeToggle theme={theme} toggle={toggle} />
-      </header>
+    <section className="providers">
       {error && (
         <p role="alert" className="error">
           {error}
@@ -213,7 +204,7 @@ export default function Providers({
           )}
         </div>
       )}
-    </main>
+    </section>
   );
 }
 
@@ -257,6 +248,7 @@ function Settings({
           streaming_enabled: true,
         },
   );
+  const { ask, dialog } = useCommit();
   const [key, setKey] = useState("");
   const [remove, setRemove] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -305,6 +297,21 @@ function Settings({
     };
   }, [id]);
   async function run(action: string, model?: Row) {
+    if (
+      existing &&
+      action.startsWith("save") &&
+      (remove ||
+        key ||
+        config.api_key_env !== existing.api_key_env ||
+        config.base_url !== existing.base_url ||
+        (existing.enabled && !config.enabled)) &&
+      !window.confirm(
+        "تغییر نشانی، کلید یا وضعیت اتصال «" +
+          existing.name +
+          "» می‌تواند دسترسی همهٔ مدل‌های آن را تغییر دهد. ذخیره شود؟",
+      )
+    )
+      return;
     cancel.current?.abort();
     const c = new AbortController();
     cancel.current = c;
@@ -397,7 +404,7 @@ function Settings({
     setEditor(undefined);
     await load();
     await refresh(id!);
-    setNote("مدل ذخیره شد.");
+    setNote("تغییرات مدل ثبت شد.");
   }
   return (
     <section className="provider-body">
@@ -601,6 +608,32 @@ function Settings({
               پاسخ جریانی
             </label>
           </div>
+          {existing && !dirty && (
+            <button
+              className="adm-danger"
+              disabled={!!busy}
+              onClick={() =>
+                ask({
+                  path: "providers/",
+                  text:
+                    "اتصال " +
+                    existing.name +
+                    " و تاریخچهٔ همگام‌سازی آن حذف شوند؟ تنها اتصال بدون مدل قابل حذف است.",
+                  body: {
+                    action: "delete",
+                    id,
+                    version: existing.version,
+                    name: existing.name,
+                  },
+                  danger: true,
+                  done: () =>
+                    void refresh(0).catch((e) => setError(errorText(e))),
+                })
+              }
+            >
+              حذف اتصال
+            </button>
+          )}
         </details>
         <div className="provider-actions">
           <button
@@ -705,6 +738,7 @@ function Settings({
           }}
         />
       )}
+      {dialog}
       {editor !== undefined && (
         <ModelEditor
           connection={id!}

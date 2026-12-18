@@ -1,11 +1,10 @@
 .providers {
   font-size: 14px;
-  height: 100dvh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.providers header,
 .provider-heading,
 .field-title,
 .provider-actions,
@@ -17,13 +16,6 @@
   gap: 10px;
   flex-wrap: wrap;
 }
-.providers header {
-  background: var(--surface);
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line);
-  gap: 22px;
-}
-.providers header a,
 .provider-advanced summary {
   display: flex;
   align-items: center;
@@ -35,7 +27,6 @@
   text-decoration: none;
   color: var(--accent);
 }
-.providers h1,
 .provider-heading h2 {
   font-size: 17px;
   margin: 0;
@@ -356,10 +347,6 @@
   .inventory-row {
     gap: 6px;
   }
-  .providers header {
-    padding: 10px 14px;
-    gap: 12px;
-  }
 }
 @media (max-width: 680px) {
   .providers {
@@ -392,14 +379,6 @@
     width: auto;
     white-space: nowrap;
     padding: 6px;
-  }
-  .providers header h1 {
-    order: 3;
-    width: 100%;
-    font-size: 15px;
-  }
-  .providers header > a:first-child {
-    margin-inline-end: auto;
   }
   .provider-heading h2 {
     font-size: 15px;

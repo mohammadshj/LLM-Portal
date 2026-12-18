@@ -58,8 +58,10 @@ export type Registry = {
   flags: string[];
   icons: string[];
   wires: string[];
+  policies: Record<string, string>;
 };
 export type Row = Model & {
+  provider_id?: number | null;
   model_id: string;
   model_type: string;
   enabled: boolean;
@@ -75,6 +77,13 @@ export type Inventory = {
 };
 export type Account = { id: number; user__username: string };
 export type FormDataModel = Row & {
+  adaptive_min_output: number | null;
+  tokenizer_name: string;
+  output_parameter: "max_tokens" | "max_completion_tokens";
+  stream_usage_option: boolean;
+  framing_tokens: number;
+  reasoning_policy: string;
+  auto_thinking: boolean;
   check_available: boolean;
   check_version: string;
   max_output_tokens: number;
@@ -82,6 +91,7 @@ export type FormDataModel = Row & {
   flags: Record<string, boolean | number>;
   reasoning: Record<string, unknown>;
   accounts: Account[];
+  groups: number[];
   default_for_new_accounts: boolean;
   canonical_model: string;
   canonical_provider: string;

@@ -35,3 +35,13 @@ node tests/browser/providers.cjs
 ```
 
 The test checks the NVIDIA preset, replaces its URL with a synthetic HTTP fixture, checks invalid credentials, preview, icons, loading and empty states, filters, tooltips, consent for an embedding request, publication, account access, repeated sync, sign-in as a member, keyboard selection and responsive layout. It uses no real provider credentials. The optional `PORTAL_SCREENSHOTS` directory receives four PNG files. Set `PORTAL_TEST_LOCAL=1` for `streaming.cjs` only when the local Python environment and backend share the same disposable database and the admin static files are served.
+
+## Unified management
+
+Use the disposable database, Playwright and four account variables from the provider scenario. Run `python manage.py seed_demo` in the backend first. Ensure the superuser and member can sign in. Use the same host and port for the SPA, Django admin, static files and API through a proxy. The management test creates a group and an account, grants credit, changes a demo model tariff and toggles the comparison setting. It restores the comparison setting on successful completion. Discard the test database afterwards.
+
+```sh
+node tests/browser/admin.cjs
+```
+
+The test checks the draft across navigation, group access, ledger and transaction detail, edits, reloads, route guards, mobile navigation, desktop and narrow widths, theme, LTR layout and logout. The optional screenshot directory must already exist. Run `node tests/browser/catalog.cjs` to check the public portal.

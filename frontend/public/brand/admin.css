@@ -22,3 +22,34 @@ html[data-theme="dark"] .portal-admin-brand .dark-logo {
     display: none;
   }
 }
+
+@font-face {
+  font-family: Vazirmatn;
+  src: url("/fonts/vazirmatn/Vazirmatn-Variable.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --font-family-primary: Vazirmatn, Tahoma, sans-serif;
+  --primary: #991b1b;
+  --secondary: #741c22;
+  --accent: #fff;
+  --header-color: #fff;
+  --header-branding-color: #fff;
+  --button-bg: #b91c1c;
+  --button-hover-bg: #991b1b;
+  --default-button-bg: #991b1b;
+  --default-button-hover-bg: #741c22;
+  --breadcrumbs-bg: #93282e;
+}
+html[data-theme="light"] {
+  --link-fg: #991b1b;
+  --link-hover-color: #741c22;
+}
+html[data-theme="dark"] {
+  --link-fg: #ff9899;
+  --link-hover-color: #ffb2b2;
+  --body-bg: #18191c;
+  --darkened-bg: #202125;
+}
+#header a, #header button { font-family: var(--font-family-primary); }
+.module, .submit-row { border-radius: 10px; }

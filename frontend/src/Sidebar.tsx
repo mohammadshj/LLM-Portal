@@ -4,23 +4,19 @@ import { historyGroups } from "./preferences";
 import { useState } from "react";
 import {
   Activity,
-  ChevronsRight,
-  CircleUserRound,
+  Settings,
   Ellipsis,
   Pin,
   Download,
-  ChevronUp,
   ChartColumn,
   LogOut,
   MessageSquare,
-  Plus,
   Search,
-  Settings,
   Wallet,
 } from "lucide-react";
 import type { Conversation, User } from "./types";
 import type { useHistory } from "./useHistory";
-import { Brand, Dialog } from "./ui";
+import { Dialog } from "./ui";
 
 export function Quota({ user }: { user: User }) {
   return (
@@ -42,11 +38,10 @@ export function Quota({ user }: { user: User }) {
   );
 }
 
-type Props = {
+export type Session = {
   themeChoice: "light" | "dark" | "system";
   selectTheme: (v: "light" | "dark" | "system") => void;
   onReport: () => void;
-  onSettings: () => void;
   user: User;
   history: ReturnType<typeof useHistory>;
   activeId: number;
@@ -56,46 +51,17 @@ type Props = {
   onManage: (c: Conversation) => void;
   onLogout: () => void;
   loggingOut: boolean;
-  onCollapse?: () => void;
 };
-export function Sidebar({
-  user,
+
+export function ConversationHistory({
   history,
-  themeChoice,
-  selectTheme,
-  onReport,
-  onSettings,
   activeId,
   busy,
-  onNew,
   onOpen,
   onManage,
-  onLogout,
-  loggingOut,
-  onCollapse,
-}: Props) {
-  const [accountOpen, setAccountOpen] = useState(false);
+}: Session) {
   return (
-    <aside className="sidebar" aria-label="نوار گفتگوها">
-      <div className="brand-row">
-        <a className="brand-home" href="/" aria-label="صفحه اصلی پورتال">
-          <Brand />
-        </a>
-        {onCollapse && (
-          <button
-            className="icon"
-            title="جمع کردن نوار گفتگوها"
-            aria-label="جمع کردن نوار گفتگوها"
-            onClick={onCollapse}
-          >
-            <ChevronsRight />
-          </button>
-        )}
-      </div>
-      <button className="primary new" onClick={onNew}>
-        <Plus />
-        گفتگوی تازه
-      </button>
+    <>
       <label className="search">
         <Search />
         <input
@@ -181,47 +147,46 @@ export function Sidebar({
           </button>
         )}
       </nav>
-      {user.is_staff && (
-        <button className="open-settings" onClick={onSettings}>
-          <Settings /> تنظیمات
+    </>
+  );
+}
+export function AccountMenu({
+  user,
+  themeChoice,
+  selectTheme,
+  onReport,
+  onLogout,
+  onSettings,
+  loggingOut,
+  close,
+}: Session & { close: () => void; onSettings: () => void }) {
+  return (
+    <Dialog title="حساب و تنظیمات" onClose={() => close()}>
+      <div className="dialog-form">
+        <strong dir="auto">{user.username}</strong>
+        <Quota user={user} />
+        <ThemeSettings choice={themeChoice} select={selectTheme} />
+        <button
+          onClick={() => {
+            close();
+            onReport();
+          }}
+        >
+          <ChartColumn />
+          گزارش مصرف حساب
         </button>
-      )}
-      <Quota user={user} />
-      <button
-        className="account"
-        aria-haspopup="dialog"
-        onClick={() => setAccountOpen(true)}
-      >
-        <CircleUserRound />
-        <span>
-          <strong dir="auto">{user.username}</strong>
-          <small>{user.is_staff ? "مدیر سامانه" : "حساب کاربری"}</small>
-        </span>
-        <ChevronUp />
-      </button>
-      {accountOpen && (
-        <Dialog title="حساب و تنظیمات" onClose={() => setAccountOpen(false)}>
-          <div className="dialog-form">
-            <strong dir="auto">{user.username}</strong>
-            <Quota user={user} />
-            <ThemeSettings choice={themeChoice} select={selectTheme} />
-            <button
-              onClick={() => {
-                setAccountOpen(false);
-                onReport();
-              }}
-            >
-              <ChartColumn />
-              گزارش مصرف حساب
-            </button>
-            <button disabled={loggingOut} onClick={onLogout}>
-              <LogOut />
-              خروج از حساب
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </aside>
+        {user.is_staff && (
+          <button onClick={onSettings}>
+            <Settings />
+            تنظیمات مدیریت
+          </button>
+        )}
+        <button disabled={loggingOut} onClick={onLogout}>
+          <LogOut />
+          خروج از حساب
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

@@ -30,11 +30,21 @@ const path = require("node:path");
     }
     await page.goto(base);
     await visible(".feature-card");
-    assert.equal(await page.locator(".feature-card").count(), 4);
+    assert.equal(await page.locator(".feature-card").count(), 3);
+    assert.equal(
+      await page
+        .locator(".feature-card")
+        .filter({ hasText: /بنچمارک|ارزیابی/ })
+        .count(),
+      0,
+    );
     await page.evaluate(() => document.fonts.ready);
     await capture("medical-home");
     assert.ok((await page.title()).includes(brand.organization));
-    await page.locator(".brand").getByText(brand.organization).waitFor();
+    await page
+      .locator(".portal-sidebar .brand")
+      .getByText(brand.organization)
+      .waitFor();
     await page.getByRole("button", { name: "حالت تیره" }).click();
     await page.locator('a.feature-card[href="/chat"]').click();
     await page.locator('html[data-theme="dark"] .login-card').waitFor();
@@ -48,11 +58,8 @@ const path = require("node:path");
       .waitFor();
     await page.evaluate(() => localStorage.removeItem("portal-theme"));
     await page.reload();
-    for (const name of ["مشاهده داده‌ها", "شروع ارزیابی"]) {
-      await page
-        .locator("button.feature-card")
-        .filter({ hasText: name })
-        .click();
+    for (const name of ["داده‌های بنچمارک", "ارزیابی و مقایسه"]) {
+      await page.getByRole("button", { name, exact: true }).click();
       await page.getByRole("dialog").getByText("به‌زودی").waitFor();
       await page.keyboard.press("Escape");
     }
@@ -67,6 +74,17 @@ const path = require("node:path");
     const search = page.getByRole("searchbox", {
       name: "جستجوی مدل یا توسعه‌دهنده",
     });
+    await page.getByRole("button", { name: "نمای فهرست" }).click();
+    assert.equal(new URL(page.url()).searchParams.get("view"), "list");
+    const globalSearch = page.getByRole("searchbox", { name: "جستجو در سایت" });
+    await globalSearch.fill("medical");
+    await globalSearch.press("Enter");
+    assert.equal(await search.inputValue(), "medical");
+    await page.goBack();
+    await page
+      .locator('.view-switch [aria-pressed="true"][aria-label="نمای فهرست"]')
+      .waitFor();
+    await page.getByRole("button", { name: "نمای شبکه‌ای" }).click();
     await search.fill("مايكروسافت");
     await page.getByRole("heading", { name: "BioGPT", exact: true }).waitFor();
     await page.locator(".model-card").first().click();
@@ -82,6 +100,18 @@ const path = require("node:path");
     await page.getByLabel("تعداد پارامترها").selectOption("70B");
     await page.getByRole("heading", { name: "Meditron" }).waitFor();
     assert.equal(await page.locator(".model-card").count(), 1);
+    await page.goto(base + "/medical-models/pmc-llama");
+    await visible(".model-banner");
+    assert.equal(await page.locator(".launch-chat").count(), 0);
+    assert.doesNotMatch(
+      await page.locator(".model-detail").innerText(),
+      /نتایج بنچمارک|نتایج ارزیابی|PubMedQA|MedQA/,
+    );
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.locator(".portal-sidebar").isVisible(), false);
+    assert.equal(await page.locator(".portal-bar").isVisible(), false);
+    assert.ok(await page.locator(".model-banner").isVisible());
+    await page.emulateMedia({ media: "screen" });
     await page.goto(base + "/medical-models/unknown-model");
     await page.getByRole("heading", { name: "صفحه پیدا نشد" }).waitFor();
 
@@ -131,6 +161,20 @@ const path = require("node:path");
         }
       }
     }
+    await page.goto(base);
+    await visible(".medical-hero");
+    assert.ok(
+      await page
+        .locator(".medical-hero")
+        .evaluate((el) => el.getAnimations({ subtree: true }).length > 0),
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page
+        .locator(".medical-hero")
+        .evaluate((el) => el.getAnimations({ subtree: true }).length),
+      0,
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
     await page.getByRole("button", { name: "باز کردن منوی پورتال" }).click();

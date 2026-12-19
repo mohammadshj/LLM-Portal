@@ -10,3 +10,4 @@ const files = import.meta.glob<string>("../data/medical-models/*.json", {
 const catalog = loadCatalog(files);
 for (const error of catalog.errors) console.warn("Medical catalog:", error);
 export const models = catalog.models;
+export const catalogHasErrors = catalog.errors.length > 0;

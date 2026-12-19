@@ -216,8 +216,10 @@ export function useChats(
     }
   }
 
-  function newChat() {
+  function newChat(modelId?: number) {
     const id = nextDraft.current--;
+    if (modelId != null)
+      edit(id, (c) => ({ ...c, mode: "chat", single: [modelId] }));
     setActiveId(id);
   }
   function open(id: number) {

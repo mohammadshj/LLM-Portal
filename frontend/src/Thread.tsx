@@ -1,3 +1,4 @@
+import { AssistantMark } from "./MedicalArt";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
@@ -5,10 +6,16 @@ import {
   FileText,
   PenLine,
   Languages,
-  Sparkles,
+  Stethoscope,
 } from "lucide-react";
 
 const starters = [
+  {
+    icon: Stethoscope,
+    title: "توضیح اصطلاح پزشکی",
+    prompt:
+      "این اصطلاح پزشکی را به زبان ساده و با یک مثال آموزشی توضیح بده. اصطلاح مورد نظر من ",
+  },
   {
     icon: FileText,
     title: "خلاصه‌سازی متن",
@@ -29,10 +36,8 @@ const starters = [
 export function Welcome({ comparisonEnabled }: { comparisonEnabled: boolean }) {
   return (
     <section className="hero">
-      <span className="welcome-mark">
-        <Sparkles aria-hidden="true" />
-      </span>
-      <h2>چطور می‌توانم کمک کنم؟</h2>
+      <AssistantMark />
+      <h2>امروز چه پرسشی دارید؟</h2>
       <p>
         {comparisonEnabled
           ? "با یک مدل گفتگو کنید یا پاسخ چند مدل را کنار هم بسنجید."

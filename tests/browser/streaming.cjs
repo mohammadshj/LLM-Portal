@@ -371,6 +371,11 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
       B = "گفتگو ب",
       C = "گفتگو ج";
     await start(A, ["fast", "slow", "failure"], "low");
+    await page.locator('a.nav-item[href="/medical-models"]').click();
+    await page.locator(".model-link").first().click();
+    await page.locator('a.nav-item[href="/chat"]').click();
+    await thread.getByText(`FIRST[${A}/fast]`, { exact: true }).waitFor();
+    assert.equal(await thread.getByText(/LAST\[/).count(), 0);
     await page
       .locator(".quota")
       .getByText(/در حال پردازش/)

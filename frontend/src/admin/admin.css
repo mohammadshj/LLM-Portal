@@ -631,3 +631,65 @@
     display: none;
   }
 }
+
+/* Use the public shell's surfaces and control scale for the management area. */
+.adm-side {
+  background: linear-gradient(var(--surface), var(--page));
+}
+.adm-header {
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow);
+  z-index: 2;
+}
+.adm-side nav a[aria-current] {
+  background: var(--wash);
+  color: var(--accent);
+  box-shadow: none;
+}
+.adm-side nav a,
+.adm-header button,
+.adm-tools :is(button, input, select),
+.adm-tools .search {
+  border-radius: var(--radius);
+}
+.adm-side nav a {
+  min-height: 42px;
+}
+.adm-card,
+.adm-stats > * {
+  border-radius: var(--round-lg);
+}
+.adm-stats > * {
+  background: linear-gradient(140deg, var(--surface) 70%, var(--tint));
+}
+.adm-stats button:hover {
+  border-color: var(--stroke);
+  box-shadow: var(--lift);
+  transform: translateY(-2px);
+}
+.admin-root
+  :is(
+    .billing-tabs button[aria-pressed="true"],
+    .adm-row-actions button:hover
+  ) {
+  color: var(--accent);
+  background: var(--wash);
+}
+.admin-root :is(.adm-scroll, .billing-table) th {
+  font-weight: 650;
+  background: var(--side);
+}
+.admin-root .adm-loading i {
+  animation: breathe-light 1.1s infinite alternate;
+}
+.admin-root :is(.adm-form, .model-editor) details {
+  border-radius: var(--radius);
+}
+.admin-root :is(.adm-form, .model-editor) summary {
+  cursor: pointer;
+}
+.admin-root .adm-toast {
+  border-radius: var(--radius);
+  box-shadow: var(--lift);
+}

@@ -1,4 +1,5 @@
 import {
+  type LucideIcon,
   House,
   MessagesSquare,
   Database,
@@ -8,13 +9,23 @@ import {
   Mail,
   CircleHelp,
 } from "lucide-react";
-export const navigation = [
+export type NavItem = {
+  title: string;
+  icon: LucideIcon;
+  href?: string;
+  future?: boolean;
+};
+export const primaryLinks: NavItem[] = [
   { title: "صفحه اصلی", icon: House, href: "/" },
   { title: "گفتگو با مدل‌ها", icon: MessagesSquare, href: "/chat" },
-  { title: "داده‌های بنچمارک", icon: Database },
   { title: "مدل‌های زبانی پزشکی", icon: Layers3, href: "/medical-models" },
-  { title: "ارزیابی", icon: ChartColumnIncreasing },
+  { title: "داده‌های بنچمارک", icon: Database, future: true },
+  { title: "ارزیابی و مقایسه", icon: ChartColumnIncreasing, future: true },
+];
+export const informationLinks: NavItem[] = [
+  { title: "راهنما", icon: CircleHelp },
   { title: "درباره ما", icon: Info },
   { title: "تماس با ما", icon: Mail },
-  { title: "سوالات متداول", icon: CircleHelp },
 ];
+
+export const navigation = [...primaryLinks, ...informationLinks];

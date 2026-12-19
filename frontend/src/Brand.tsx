@@ -1,4 +1,5 @@
-import brand from "../public/brand/settings.json";
+declare const __PORTAL_BRAND__: typeof import("../public/brand/settings.json");
+export const brand = __PORTAL_BRAND__;
 
 export function Brand({
   variant = "sidebar",

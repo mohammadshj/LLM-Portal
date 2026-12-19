@@ -4,26 +4,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import {
-  Activity,
-  ChartColumn,
-  ChevronLeft,
-  MessagesSquare,
-  Columns2,
-  CircleAlert,
-  Menu,
-  PanelRightOpen,
-  Plus,
-  Settings,
-} from "lucide-react";
+import { MessagesSquare, Columns2, CircleAlert } from "lucide-react";
 import { api, refreshCsrf } from "./api";
 import { ChatComposer } from "./ChatComposer";
 import { MessageList } from "./MessageList";
-import { ManageConversation, Sidebar } from "./Sidebar";
-import { ThemeToggle } from "./ThemeToggle";
+import { ManageConversation } from "./Sidebar";
+import { AppShell } from "./AppShell";
+import { ChatAccess } from "./catalog/ChatLink";
+
 import { Thread, Welcome, Suggestions } from "./Thread";
 import { applyCredit } from "./credit";
 import {
@@ -33,10 +25,10 @@ import {
   remember,
   type Mode,
 } from "./preferences";
-import { Brand } from "./Brand";
+
 import { downloadChat } from "./exportChat";
 import type { User, Model, Conversation, Detail } from "./types";
-import { Dialog, useMedia } from "./ui";
+
 import { ready } from "./reasoning";
 import { useChats } from "./useChats";
 import { useHistory } from "./useHistory";
@@ -52,7 +44,8 @@ export function Workspace({
   toggle,
   initialUser,
   visible,
-  onSettings,
+  path,
+  go,
   onLogout,
 }: {
   theme: "light" | "dark";
@@ -61,7 +54,8 @@ export function Workspace({
   toggle: () => void;
   initialUser: User;
   visible: boolean;
-  onSettings: () => void;
+  path: string;
+  go: (path: string) => void;
   onLogout: () => void;
 }) {
   const [user, setUser] = useState(initialUser);
@@ -87,10 +81,10 @@ export function Workspace({
     () => remember(initialUser.username, prefs),
     [initialUser.username, prefs],
   );
-  const [drawer, setDrawer] = useState(false);
+
   const [manage, setManage] = useState<Conversation | null>(null);
   const [notice, setNotice] = useState("");
-  const mobile = useMedia("(max-width: 900px)");
+
   const history = useHistory();
   const positions = useRef(new Map<number, { top: number; follow: boolean }>());
   const usageVersion = useRef(0);
@@ -102,9 +96,7 @@ export function Workspace({
     life.current = controller;
     return () => controller.abort();
   }, []);
-  useEffect(() => {
-    if (!mobile) setDrawer(false);
-  }, [mobile]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 3000);
@@ -122,6 +114,7 @@ export function Workspace({
       if (version === usageVersion.current) {
         setUser((old) => ({
           ...applyCredit(old, data),
+          is_staff: data.is_staff,
           enable_model_comparison: data.enable_model_comparison,
         }));
         setQuotaStale(false);
@@ -241,14 +234,12 @@ export function Workspace({
     positions.current.set(activeId, { top: current?.top ?? 0, follow: false });
   }
   function change(action: () => void) {
-    setDrawer(false);
     setReport(false);
     setError("");
     action();
   }
   function openReport() {
     setReport(true);
-    setDrawer(false);
   }
   async function logout() {
     setLoggingOut(true);
@@ -268,310 +259,280 @@ export function Workspace({
       choose([modelId], "chat");
     document.getElementById("prompt")?.focus();
   }
-  const side = (
-    <Sidebar
-      user={user}
-      themeChoice={themeChoice}
-      selectTheme={selectTheme}
-      onReport={openReport}
-      onSettings={() => {
-        setDrawer(false);
-        onSettings();
-      }}
-      history={history}
-      activeId={activeId}
-      busy={chats.busy}
-      onNew={() => change(chats.newChat)}
-      onOpen={(id) => change(() => chats.open(id))}
-      onManage={setManage}
-      onLogout={logout}
-      loggingOut={loggingOut}
-      onCollapse={!mobile ? () => setCollapsed(true) : undefined}
-    />
+  const start = (id: number) => {
+    if (!usable.some((m) => m.id === id)) return;
+    change(() => {
+      if (processing || chat.loading || chat.live || messages.length) {
+        chats.newChat(id);
+        setPrefs((p) => ({ ...p, chat: [id] }));
+      } else choose([id], "chat");
+    });
+    go("/chat");
+  };
+  // Keep the catalog context stable while a stream updates in the background.
+  const launch = useRef(start);
+  useLayoutEffect(() => {
+    launch.current = start;
+  });
+  const access = useMemo(
+    () => ({
+      models: modelError ? [] : models,
+      start: (id: number) => launch.current(id),
+    }),
+    [models, modelError],
   );
+  if (!visible) return null;
+  const chatScreen = path === "/chat";
   return (
-    <div className="app" data-collapsed={collapsed}>
-      {mobile ? (
-        drawer && (
-          <Dialog title="گفتگوهای من" drawer onClose={() => setDrawer(false)}>
-            {side}
-          </Dialog>
-        )
-      ) : collapsed ? (
-        <aside className="rail">
-          <a className="brand-home" href="/" aria-label="صفحه اصلی پورتال">
-            <Brand variant="icon" />
-          </a>
-          <button
-            className="icon"
-            title="باز کردن نوار گفتگوها"
-            aria-label="باز کردن نوار گفتگوها"
-            onClick={() => setCollapsed(false)}
-          >
-            <PanelRightOpen />
-          </button>
-          <button
-            className="icon"
-            title="گفتگوی تازه"
-            aria-label="گفتگوی تازه"
-            onClick={() => change(chats.newChat)}
-          >
-            <Plus />
-          </button>
-          {user.is_staff && (
-            <button
-              className="icon"
-              title="تنظیمات"
-              aria-label="تنظیمات"
-              onClick={onSettings}
-            >
-              <Settings />
-            </button>
-          )}
-        </aside>
-      ) : (
-        side
-      )}
-      <main className="workspace" data-empty={emptyStage && !report}>
-        <header className="workspace-head">
-          {mobile && (
-            <button
-              className="icon"
-              aria-label="باز کردن گفتگوها"
-              onClick={() => setDrawer(true)}
-            >
-              <Menu />
-            </button>
-          )}
-          <div className="crumb">
-            {mobile ? <Brand variant="icon" /> : <MessagesSquare />}
-            <span>فضای کار</span>
-            <ChevronLeft />
-            <h1 dir="auto">
-              {report ? "گزارش مصرف" : active?.title || "گفتگوی تازه"}
-            </h1>
-          </div>
-          <div className="header-actions">
-            {processing && !report && (
-              <span className="live-state">
-                <Activity /> در حال پاسخ
-              </span>
-            )}
-            <>
-              <button
-                className="icon"
-                onClick={openReport}
-                aria-label="گزارش مصرف"
-                title="گزارش مصرف"
-              >
-                <ChartColumn />
-              </button>
-            </>
-            <ThemeToggle theme={theme} toggle={toggle} />
-          </div>
-        </header>
-        {(modelError || error || (!report && chatError)) && (
-          <div className="error banner" role="alert">
-            <CircleAlert />
-            {modelError || error || chatError}
-            {modelError ? (
-              <button onClick={() => setRetryModels((v) => v + 1)}>
-                دریافت مدل‌ها
-              </button>
-            ) : (
-              activeId > 0 &&
-              !report && (
-                <button onClick={() => chats.open(activeId)}>
-                  بازخوانی گفتگو
-                </button>
-              )
-            )}
+    <ChatAccess.Provider value={access}>
+      <AppShell
+        path={path}
+        go={go}
+        theme={theme}
+        toggle={toggle}
+        collapsed={collapsed}
+        onCollapse={setCollapsed}
+        title={report ? "گزارش مصرف" : active?.title || "گفتگوی تازه"}
+        processing={processing && !report}
+        session={{
+          user,
+          themeChoice,
+          selectTheme,
+          onReport: openReport,
+          history,
+          activeId,
+          busy: chats.busy,
+          onNew: () => change(() => chats.newChat()),
+          onOpen: (id) => change(() => chats.open(id)),
+          onManage: setManage,
+          onLogout: logout,
+          loggingOut,
+        }}
+      >
+        {!chatScreen && error && (
+          <div className="toast error" role="alert">
+            {error}
           </div>
         )}
-        {quotaStale && (
-          <div className="banner">
-            آخرین اعتبارٔ تأییدشده نمایش داده می‌شود.{" "}
-            <button onClick={refreshUsage}>به‌روزرسانی</button>
-          </div>
-        )}
-        {report ? (
-          <div className="report-wrap">
-            <button onClick={() => change(() => {})}>بازگشت به گفتگو</button>
-            <Suspense fallback={<p role="status">در حال دریافت گزارش…</p>}>
-              <UsageReport user={user} />
-            </Suspense>
-          </div>
-        ) : (
-          <>
-            <div className="chat-stage">
-              {emptyStage && <Welcome comparisonEnabled={canCompare} />}
-              {canCompare && (
-                <div
-                  className="mode-switch"
-                  role="group"
-                  aria-label="حالت گفتگو"
-                >
-                  {(["chat", "compare"] as const).map((v) => (
-                    <button
-                      key={v}
-                      disabled={processing}
-                      aria-pressed={mode === v}
-                      onClick={() => choose(choices(v), v)}
-                    >
-                      {v === "chat" ? <MessagesSquare /> : <Columns2 />}
-                      {v === "chat" ? "گفتگو" : "مقایسه مدل‌ها"}
+        {chatScreen && (
+          <main
+            className="workspace chat-content"
+            id="portal-content"
+            tabIndex={-1}
+            data-empty={emptyStage && !report}
+          >
+            {(modelError || error || (!report && chatError)) && (
+              <div className="error banner" role="alert">
+                <CircleAlert />
+                {modelError || error || chatError}
+                {modelError ? (
+                  <button onClick={() => setRetryModels((v) => v + 1)}>
+                    دریافت مدل‌ها
+                  </button>
+                ) : (
+                  activeId > 0 &&
+                  !report && (
+                    <button onClick={() => chats.open(activeId)}>
+                      بازخوانی گفتگو
                     </button>
-                  ))}
-                </div>
-              )}
-              {!emptyStage && (
-                <Thread
-                  key={"thread-" + activeId}
-                  id={activeId}
-                  positions={positions.current}
-                >
-                  {chat.loading && !messages.length ? (
+                  )
+                )}
+              </div>
+            )}
+            {quotaStale && (
+              <div className="banner">
+                آخرین اعتبارٔ تأییدشده نمایش داده می‌شود.{" "}
+                <button onClick={refreshUsage}>به‌روزرسانی</button>
+              </div>
+            )}
+            {report ? (
+              <div className="report-wrap">
+                <button onClick={() => change(() => {})}>
+                  بازگشت به گفتگو
+                </button>
+                <Suspense fallback={<p role="status">در حال دریافت گزارش…</p>}>
+                  <UsageReport user={user} />
+                </Suspense>
+              </div>
+            ) : (
+              <>
+                <div className="chat-stage">
+                  {emptyStage && <Welcome comparisonEnabled={canCompare} />}
+                  {canCompare && (
                     <div
-                      className="skeleton"
-                      role="status"
-                      aria-label="در حال دریافت گفتگو"
+                      className="mode-switch"
+                      role="group"
+                      aria-label="حالت گفتگو"
                     >
-                      <i />
-                      <i />
-                      <i />
+                      {(["chat", "compare"] as const).map((v) => (
+                        <button
+                          key={v}
+                          disabled={processing}
+                          aria-pressed={mode === v}
+                          onClick={() => choose(choices(v), v)}
+                        >
+                          {v === "chat" ? <MessagesSquare /> : <Columns2 />}
+                          {v === "chat" ? "گفتگو" : "مقایسه مدل‌ها"}
+                        </button>
+                      ))}
                     </div>
-                  ) : (
-                    <MessageList
-                      actions={{
-                        comparisonEnabled,
-                        canUseModel: (id) => usable.some((m) => m.id === id),
-                        stopModel: async (request, model) => {
-                          await api(
-                            `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,
-                            "POST",
-                            {},
-                          );
-                        },
-                        feedback: async (id, value) => {
-                          await api(
-                            `conversations/${activeId}/messages/${id}/feedback/`,
-                            "PUT",
-                            { feedback: value },
-                          );
-                          chats.setFeedback(activeId, id, value);
-                        },
-                        versions: chat.detail?.versions ?? {},
-                        locked: !!(
-                          processing ||
-                          chat.switching ||
-                          chat.loading ||
-                          chat.removing ||
-                          chat.live
-                        ),
-                        canUseSelection:
-                          selectedModels.length > 0 &&
-                          selectedModels.every((m) =>
-                            ready(m.reasoning_profile, chat.thinking?.[m.id]),
-                          ),
-                        selectedNames: selectedModels
-                          .map((m) => m.name)
-                          .join("، "),
-                        save: (revision) => {
-                          keepScroll();
-                          void chats.send(selectedModels, revision);
-                        },
-                        select: (anchor, target) => {
-                          keepScroll();
-                          void chats.switchVersion(anchor, target);
-                        },
-                      }}
-                      messages={messages}
-                      retry={processing ? undefined : prepare}
-                    />
                   )}
-                </Thread>
-              )}
-              <ChatComposer
-                key={"composer-" + activeId}
-                models={models}
-                selected={selected}
-                thinking={chat.thinking}
-                mode={mode}
-                recent={prefs.recent}
-                choose={choose}
-                setThinking={chats.setThinking}
-                prompt={chat.prompt}
-                setPrompt={chats.setPrompt}
-                processing={processing}
-                stopping={!!chat.live?.stopping}
-                locked={
-                  !!(
-                    chat.loading ||
-                    chat.removing ||
-                    chat.switching ||
-                    (chat.live && !processing)
-                  )
-                }
-                modelsLoading={modelsLoading}
-                exhausted={
-                  !quotaStale &&
-                  user.credit_available_rial === 0 &&
-                  selectedModels.some(
-                    (m) =>
-                      m.input_price_per_million_rial ||
-                      m.output_price_per_million_rial,
-                  )
-                }
-                send={() => {
-                  chats.setMode(mode, selected);
-                  void chats.send(selectedModels);
-                }}
-                stop={chats.stop}
-              />
-              {emptyStage && <Suggestions prepare={prepare} />}
-            </div>
-          </>
+                  {!emptyStage && (
+                    <Thread
+                      key={"thread-" + activeId}
+                      id={activeId}
+                      positions={positions.current}
+                    >
+                      {chat.loading && !messages.length ? (
+                        <div
+                          className="skeleton"
+                          role="status"
+                          aria-label="در حال دریافت گفتگو"
+                        >
+                          <i />
+                          <i />
+                          <i />
+                        </div>
+                      ) : (
+                        <MessageList
+                          actions={{
+                            comparisonEnabled,
+                            canUseModel: (id) =>
+                              usable.some((m) => m.id === id),
+                            stopModel: async (request, model) => {
+                              await api(
+                                `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,
+                                "POST",
+                                {},
+                              );
+                            },
+                            feedback: async (id, value) => {
+                              await api(
+                                `conversations/${activeId}/messages/${id}/feedback/`,
+                                "PUT",
+                                { feedback: value },
+                              );
+                              chats.setFeedback(activeId, id, value);
+                            },
+                            versions: chat.detail?.versions ?? {},
+                            locked: !!(
+                              processing ||
+                              chat.switching ||
+                              chat.loading ||
+                              chat.removing ||
+                              chat.live
+                            ),
+                            canUseSelection:
+                              selectedModels.length > 0 &&
+                              selectedModels.every((m) =>
+                                ready(
+                                  m.reasoning_profile,
+                                  chat.thinking?.[m.id],
+                                ),
+                              ),
+                            selectedNames: selectedModels
+                              .map((m) => m.name)
+                              .join("، "),
+                            save: (revision) => {
+                              keepScroll();
+                              void chats.send(selectedModels, revision);
+                            },
+                            select: (anchor, target) => {
+                              keepScroll();
+                              void chats.switchVersion(anchor, target);
+                            },
+                          }}
+                          messages={messages}
+                          retry={processing ? undefined : prepare}
+                        />
+                      )}
+                    </Thread>
+                  )}
+                  <ChatComposer
+                    key={"composer-" + activeId}
+                    models={models}
+                    selected={selected}
+                    thinking={chat.thinking}
+                    mode={mode}
+                    recent={prefs.recent}
+                    choose={choose}
+                    setThinking={chats.setThinking}
+                    prompt={chat.prompt}
+                    setPrompt={chats.setPrompt}
+                    processing={processing}
+                    stopping={!!chat.live?.stopping}
+                    locked={
+                      !!(
+                        chat.loading ||
+                        chat.removing ||
+                        chat.switching ||
+                        (chat.live && !processing)
+                      )
+                    }
+                    modelsLoading={modelsLoading}
+                    exhausted={
+                      !quotaStale &&
+                      user.credit_available_rial === 0 &&
+                      selectedModels.some(
+                        (m) =>
+                          m.input_price_per_million_rial ||
+                          m.output_price_per_million_rial,
+                      )
+                    }
+                    send={() => {
+                      chats.setMode(mode, selected);
+                      void chats.send(selectedModels);
+                    }}
+                    stop={chats.stop}
+                  />
+                  {emptyStage && <Suggestions prepare={prepare} />}
+                </div>
+              </>
+            )}
+          </main>
         )}
-      </main>
-      {manage && (
-        <ManageConversation
-          key={manage.id}
-          item={manage}
-          busy={chats.busy(manage.id, manage.is_processing)}
-          close={() => setManage(null)}
-          onPin={async () => {
-            await api(`conversations/${manage.id}/`, "PATCH", {
-              pinned: !manage.pinned,
-            });
-            history.refresh();
-            setNotice(manage.pinned ? "سنجاق برداشته شد." : "گفتگو سنجاق شد.");
-          }}
-          onExport={async () =>
-            downloadChat(await api<Detail>(`conversations/${manage.id}/`))
-          }
-          onRename={async (title) => {
-            const saved = await api<Conversation>(
-              `conversations/${manage.id}/`,
-              "PATCH",
-              { title },
-            );
-            chats.renamed(saved.id, saved.title);
-            history.refresh();
-            setNotice("عنوان گفتگو ذخیره شد.");
-          }}
-          onRemove={async () => {
-            await chats.remove(manage.id);
-            positions.current.delete(manage.id);
-            history.refresh();
-            setNotice("گفتگو حذف شد.");
-          }}
-        />
-      )}
-      {notice && (
-        <div role="status" className="toast">
-          {notice}
-        </div>
-      )}
-    </div>
+        {manage && (
+          <ManageConversation
+            key={manage.id}
+            item={manage}
+            busy={chats.busy(manage.id, manage.is_processing)}
+            close={() => setManage(null)}
+            onPin={async () => {
+              await api(`conversations/${manage.id}/`, "PATCH", {
+                pinned: !manage.pinned,
+              });
+              history.refresh();
+              setNotice(
+                manage.pinned ? "سنجاق برداشته شد." : "گفتگو سنجاق شد.",
+              );
+            }}
+            onExport={async () =>
+              downloadChat(await api<Detail>(`conversations/${manage.id}/`))
+            }
+            onRename={async (title) => {
+              const saved = await api<Conversation>(
+                `conversations/${manage.id}/`,
+                "PATCH",
+                { title },
+              );
+              chats.renamed(saved.id, saved.title);
+              history.refresh();
+              setNotice("عنوان گفتگو ذخیره شد.");
+            }}
+            onRemove={async () => {
+              await chats.remove(manage.id);
+              positions.current.delete(manage.id);
+              history.refresh();
+              setNotice("گفتگو حذف شد.");
+            }}
+          />
+        )}
+        {notice && (
+          <div role="status" className="toast">
+            {notice}
+          </div>
+        )}
+      </AppShell>
+    </ChatAccess.Provider>
   );
 }

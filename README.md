@@ -57,6 +57,7 @@ docker compose run --rm backend python manage.py test portal
 
 ## راهنماها
 
+- [رابط پزشکی، ارتباط کاتالوگ با گفتگو و تصاویر صفحات](docs/medical-ui.md)
 - [مدیریت کاربران، اعتبار و گزارش مالی](docs/billing.md) · [ارتقا و پشتیبان‌گیری](docs/billing.md#upgrade)
 - [کشف مدل‌ها و تنظیم اتصال](docs/discovery.md) · [تنظیم Thinking](docs/thinking.md)
 - [گفتگو، Streaming و ویرایش پیام‌ها](docs/streaming.md)

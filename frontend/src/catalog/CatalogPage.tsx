@@ -1,22 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
   Cpu,
   Layers3,
+  LayoutGrid,
+  List,
   Search,
   SlidersHorizontal,
   RotateCcw,
 } from "lucide-react";
-import { models } from "./data";
+import { models, catalogHasErrors } from "./data";
 import { facetValues, facets, searchModels, type Facet } from "./search";
 import type { MedicalModel } from "./schema";
 import "./catalog.css";
+import { Helix } from "../MedicalArt";
+import { ChatLink } from "./ChatLink";
 
 export function ModelLogo({ model }: { model: MedicalModel }) {
   const [failed, setFailed] = useState(false);
   return model.logo && !failed ? (
-    <span className="model-logo">
+    <span className="medical-logo">
       <img src={model.logo} onError={() => setFailed(true)} alt="" />
     </span>
   ) : (
@@ -25,46 +29,54 @@ export function ModelLogo({ model }: { model: MedicalModel }) {
     </span>
   );
 }
-function ModelCard({ model, query }: { model: MedicalModel; query: string }) {
+export function ModelCard({
+  model,
+  query,
+}: {
+  model: MedicalModel;
+  query: string;
+}) {
   const summary = model.description.fa || model.description.en;
   return (
-    <a
-      className="panel model-card"
-      href={"/medical-models/" + model.slug + query}
-    >
-      <div className="model-card-top">
-        <ModelLogo model={model} />
-        {model.releaseYear && (
-          <span className="model-year">
-            <CalendarDays />
-            {model.releaseYear.toLocaleString("fa-IR", { useGrouping: false })}
-          </span>
+    <article className="panel model-card">
+      <a className="model-link" href={"/medical-models/" + model.slug + query}>
+        <div className="model-card-top">
+          <ModelLogo model={model} />
+          {model.releaseYear && (
+            <span className="model-year">
+              <CalendarDays />
+              {model.releaseYear.toLocaleString("fa-IR", {
+                useGrouping: false,
+              })}
+            </span>
+          )}
+        </div>
+        <h2>
+          <bdi>{model.name}</bdi>
+        </h2>
+        {model.developer && (
+          <p className="model-developer">
+            توسعه‌دهنده‌ · <bdi>{model.developer}</bdi>
+          </p>
         )}
-      </div>
-      <h2>
-        <bdi>{model.name}</bdi>
-      </h2>
-      {model.developer && (
-        <p className="model-developer">
-          توسعه‌دهنده‌ · <bdi>{model.developer}</bdi>
-        </p>
-      )}
-      {summary && (
-        <p className="model-summary" dir="auto">
-          {summary}
-        </p>
-      )}
-      <div className="model-tags">
-        {[...model.category, ...model.parameters, model.accessType]
-          .filter(Boolean)
-          .map((tag) => (
-            <bdi key={tag}>{tag}</bdi>
-          ))}
-      </div>
-      <span className="model-action">
-        مشاهده جزئیات <ArrowLeft />
-      </span>
-    </a>
+        {summary && (
+          <p className="model-summary" dir="auto">
+            {summary}
+          </p>
+        )}
+        <div className="model-tags">
+          {[...model.category, ...model.parameters, model.accessType]
+            .filter(Boolean)
+            .map((tag) => (
+              <bdi key={tag}>{tag}</bdi>
+            ))}
+        </div>
+        <span className="model-action">
+          مشاهده جزئیات <ArrowLeft />
+        </span>
+      </a>
+      <ChatLink profile={model} />
+    </article>
   );
 }
 
@@ -77,6 +89,18 @@ export function CatalogPage() {
   const [advanced, setAdvanced] = useState(() =>
     keys.slice(2).some((k) => params.has(k)),
   );
+  useEffect(() => {
+    function read() {
+      const next = new URLSearchParams(location.search);
+      setParams(next);
+      setAdvanced(
+        (Object.keys(facets) as Facet[]).slice(2).some((k) => next.has(k)),
+      );
+    }
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+  const list = params.get("view") === "list";
   function update(next: URLSearchParams) {
     const query = next.toString();
     window.history.replaceState(
@@ -90,6 +114,11 @@ export function CatalogPage() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    update(next);
+  }
+  function clearFilters() {
+    const next = new URLSearchParams();
+    if (list) next.set("view", "list");
     update(next);
   }
   function facet(key: Facet) {
@@ -118,8 +147,17 @@ export function CatalogPage() {
         <span className="welcome-mark">
           <Layers3 />
         </span>
-        <h1>معرفی مدل‌های زبانی بزرگ حوزه پزشکی</h1>
+        <div>
+          <h1>کاتالوگ مدل‌های زبانی پزشکی</h1>
+          <p>نام، کاربرد و مشخصات علمی مدل‌ها را جستجو کنید.</p>
+        </div>
+        <Helix />
       </div>
+      {catalogHasErrors && (
+        <p className="error banner" role="alert">
+          برخی شناسنامه‌ها به دلیل خطای داده در دسترس نیستند.
+        </p>
+      )}
       <section
         className="panel catalog-tools"
         aria-label="جستجو و فیلتر مدل‌ها"
@@ -152,11 +190,27 @@ export function CatalogPage() {
         </div>
       </section>
       <div className="results-bar">
+        <div className="view-switch" role="group" aria-label="شیوه نمایش">
+          <button
+            aria-pressed={!list}
+            aria-label="نمای شبکه‌ای"
+            onClick={() => change("view", "")}
+          >
+            <LayoutGrid />
+          </button>
+          <button
+            aria-pressed={list}
+            aria-label="نمای فهرست"
+            onClick={() => change("view", "list")}
+          >
+            <List />
+          </button>
+        </div>
         <p role="status">
           <strong>{hits.length.toLocaleString("fa-IR")}</strong> مدل
         </p>
-        {params.size > 0 && (
-          <button onClick={() => update(new URLSearchParams())}>
+        {[...params.keys()].some((key) => key !== "view") && (
+          <button onClick={clearFilters}>
             <RotateCcw />
             پاک کردن فیلترها
           </button>
@@ -175,7 +229,7 @@ export function CatalogPage() {
         </label>
       </div>
       {hits.length ? (
-        <div className="model-grid">
+        <div className={list ? "model-grid medical-list" : "model-grid"}>
           {hits.map((m) => (
             <ModelCard key={m.id} model={m} query={location.search} />
           ))}
@@ -185,9 +239,7 @@ export function CatalogPage() {
           <Search />
           <h2>مدلی پیدا نشد</h2>
           <p>عبارت جستجو یا فیلترهای انتخابی را تغییر دهید.</p>
-          <button onClick={() => update(new URLSearchParams())}>
-            نمایش همه مدل‌ها
-          </button>
+          <button onClick={clearFilters}>نمایش همه مدل‌ها</button>
         </div>
       )}
     </>

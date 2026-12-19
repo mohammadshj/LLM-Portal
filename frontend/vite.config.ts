@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import brand from "./public/brand/settings.json";
 import { defineConfig } from "vite";
 export default defineConfig({
+  define: { __PORTAL_BRAND__: JSON.stringify(brand) },
   plugins: [
     {
       name: "portal-brand",

@@ -1,4 +1,9 @@
+import { ChatLink } from "./ChatLink";
 import {
+  Layers3,
+  ShieldCheck,
+  Microscope,
+  Stethoscope,
   ArrowRight,
   BookOpen,
   ChevronLeft,
@@ -10,12 +15,22 @@ import { type MedicalModel, linkLabels } from "./schema";
 
 type Row = [string, string | undefined | string[]];
 function Specs({ title, rows }: { title: string; rows: Row[] }) {
+  const Icon = title.includes("عمومی")
+    ? Layers3
+    : title.includes("فنی")
+      ? Microscope
+      : title.includes("کاربرد")
+        ? Stethoscope
+        : ShieldCheck;
   const filled = rows.filter(([, v]) => v?.length);
   if (!filled.length) return null;
   return (
     <section className="panel catalog-section">
-      <h2>{title}</h2>
-      <dl className="model-specs">
+      <h2>
+        <Icon />
+        {title}
+      </h2>
+      <dl className="medical-specs">
         {filled.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -86,14 +101,18 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
             </p>
           )}
         </div>
-        <button className="primary" onClick={() => window.print()}>
+        <ChatLink profile={m} />
+        <button className="print-profile" onClick={() => window.print()}>
           <FileDown />
           چاپ / ذخیره PDF
         </button>
       </header>
       {(m.description.fa || m.description.en) && (
         <section className="panel catalog-section">
-          <h2>معرفی مدل</h2>
+          <h2>
+            <BookOpen />
+            معرفی مدل
+          </h2>
           {m.description.fa && <p>{m.description.fa}</p>}
           {m.description.en && (
             <p lang="en" dir="ltr">
@@ -136,21 +155,6 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
           ["نقاط قوت", m.strengths],
         ]}
       />
-      {!!m.benchmarkResults.length && (
-        <section className="panel catalog-section">
-          <h2>نتایج ارزیابی منتشرشده</h2>
-          <div className="published-scores">
-            {m.benchmarkResults.map((r, i) => (
-              <div key={i}>
-                <strong dir="auto">{r.dataset}</strong>
-                <b dir="auto">{r.score}</b>
-                <p dir="auto">{r.context}</p>
-                <External href={r.source}>منبع نتیجه</External>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
       <Specs
         title="محدودیت‌ها و ایمنی"
         rows={[
@@ -161,7 +165,10 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
       />
       {(links.length > 0 || m.references.length > 0) && (
         <section className="panel catalog-section">
-          <h2>منابع و دسترسی‌ها</h2>
+          <h2>
+            <ExternalLink />
+            منابع و دسترسی‌ها
+          </h2>
           <div className="source-links">
             {links.map((k) => (
               <External href={m.links[k]!} key={k}>

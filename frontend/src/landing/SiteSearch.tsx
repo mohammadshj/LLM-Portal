@@ -4,7 +4,13 @@ import { models } from "../catalog/data";
 import { matches, normalize } from "../catalog/search";
 import { navigation } from "./navigation";
 
-export function SiteSearch({ notice }: { notice: (title: string) => void }) {
+export function SiteSearch({
+  notice,
+  go,
+}: {
+  notice: (title: string) => void;
+  go: (path: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -24,17 +30,14 @@ export function SiteSearch({ notice }: { notice: (title: string) => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (!query.trim()) return;
+        setOpen(false);
         if (results.length === 1) {
           const first = results[0];
-          if (first.href) location.assign(first.href);
+          if (first.href) go(first.href);
           else {
-            setOpen(false);
             notice(first.title);
           }
-        } else
-          location.assign(
-            "/medical-models?q=" + encodeURIComponent(query.trim()),
-          );
+        } else go("/medical-models?q=" + encodeURIComponent(query.trim()));
       }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
@@ -64,7 +67,7 @@ export function SiteSearch({ notice }: { notice: (title: string) => void }) {
           {results.length ? (
             results.slice(0, 7).map((r) =>
               r.href ? (
-                <a key={r.href} href={r.href}>
+                <a key={r.href} href={r.href} onClick={() => setOpen(false)}>
                   <bdi>{r.title}</bdi>
                   <ArrowUpLeft />
                 </a>

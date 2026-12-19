@@ -3,11 +3,18 @@ import { StrictMode, lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, refreshCsrf } from "./api";
 import "./style.css";
-import { PublicPortal } from "./landing/PublicPortal";
+import { AppShell } from "./AppShell";
+import "./design.css";
 
 import type { User } from "./types";
-import { Brand } from "./ui";
-import { Eye, EyeOff } from "lucide-react";
+import { Brand, brand } from "./Brand";
+import {
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  ShieldCheck,
+  LoaderCircle,
+} from "lucide-react";
 import { ThemeSettings, useTheme } from "./ThemeToggle";
 
 const Settings = lazy(() => import("./admin/AdminLayout"));
@@ -64,22 +71,27 @@ function App() {
     if (!user) setWorked(false);
     else if (!admin) setWorked(true);
   }, [admin, user]);
+  // Notify catalog filters even when only the query string changes.
   function go(to: string) {
-    history.pushState(null, "", to);
-    setRoute(location.href);
+    if (location.href !== new URL(to, location.href).href)
+      history.pushState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
   }
   const legacyReport =
     path === "/" && new URLSearchParams(location.search).has("billing");
-  if (!admin && path !== "/chat" && !legacyReport)
-    return (
-      <PublicPortal
-        path={path}
-        user={user}
-        loading={loading}
-        theme={theme}
-        toggle={toggle}
-      />
-    );
+  const screen = legacyReport ? "/chat" : path;
+  const requiresLogin = admin || screen === "/chat";
+  useEffect(() => {
+    if (requiresLogin && !user) {
+      document.title = "ورود به پورتال | " + brand.organization;
+    } else {
+      setVisible(false);
+      setPassword("");
+      setError("");
+    }
+  }, [requiresLogin, user]);
+  if (!requiresLogin && !user)
+    return <AppShell path={screen} go={go} theme={theme} toggle={toggle} />;
   if (loading)
     return (
       <main className="login">
@@ -89,16 +101,28 @@ function App() {
   if (!user)
     return (
       <main className="login">
-        <div className="login-shell">
+        <div className="login-shell split-login">
           <section className="login-card">
             <div className="login-toolbar">
-              <a href="/">صفحه اصلی</a>
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey) {
+                    e.preventDefault();
+                    setError("");
+                    setPassword("");
+                    go("/");
+                  }
+                }}
+              >
+                صفحه اصلی
+              </a>
               <ThemeSettings choice={choice} select={select} />
             </div>
             <Brand variant="login" />
             <h1>ورود به پورتال</h1>
             <p>برای دسترسی به فضای کار، وارد حساب خود شوید.</p>
-            <form onSubmit={login}>
+            <form onSubmit={login} aria-busy={busy}>
               <label>
                 نام کاربری
                 <input
@@ -124,7 +148,9 @@ function App() {
                   <button
                     type="button"
                     className="icon"
-                    aria-label="نمایش رمز عبور"
+                    aria-label={
+                      visible ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"
+                    }
                     aria-pressed={visible}
                     onClick={() => setVisible(!visible)}
                   >
@@ -133,7 +159,16 @@ function App() {
                 </span>
               </label>
               <button className="primary" disabled={busy}>
-                {busy ? "در حال ورود…" : "ورود به پورتال ←"}
+                {busy ? (
+                  <>
+                    <LoaderCircle className="spinning" />
+                    در حال ورود…
+                  </>
+                ) : (
+                  <>
+                    ورود به پورتال <ArrowLeft />
+                  </>
+                )}
               </button>
             </form>
             {error && (
@@ -141,8 +176,21 @@ function App() {
                 {error}
               </p>
             )}
-            <small>حساب کاربری توسط مدیر سامانه ایجاد می‌شود.</small>
+            <small>
+              <ShieldCheck /> حساب کاربری توسط مدیر سامانه ایجاد می‌شود.
+            </small>
           </section>
+          <div className="login-art" aria-hidden="true">
+            <img
+              src="/medical/art/assistant.webp"
+              width="950"
+              height="1187"
+              alt=""
+              fetchPriority="high"
+            />
+            <i />
+            <i />
+          </div>
         </div>
       </main>
     );
@@ -187,7 +235,8 @@ function App() {
               selectTheme={select}
               initialUser={user}
               visible={!admin}
-              onSettings={() => go("/settings/")}
+              path={screen}
+              go={go}
               onLogout={() => setUser(null)}
             />
           </Suspense>

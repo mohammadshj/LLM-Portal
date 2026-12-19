@@ -1,3 +1,4 @@
+import { matchesCheckpoint } from "../src/catalog/mapping.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -83,5 +84,45 @@ test("Persian and English search intersects every facet and applies chronologica
   assert.equal(
     searchModels(models, new URLSearchParams("sort=reverse"))[0].name,
     "Example 54",
+  );
+});
+
+test("medical chat links require the exact published checkpoint and an available, priced model", () => {
+  const { models } = loadCatalog(files);
+  const profile = models.find((m) => m.slug === "meditron");
+  const model = {
+    provider: "openai",
+    model_id: "epfl-llm/meditron-70b",
+    available: true,
+    enabled: true,
+    input_price_per_million_rial: 0,
+    output_price_per_million_rial: 0,
+  };
+  assert.ok(matchesCheckpoint(profile, model));
+  assert.ok(
+    matchesCheckpoint(profile, {
+      ...model,
+      model_id: "alias",
+      canonical_model_id: model.model_id,
+    }),
+  );
+  for (const change of [
+    { provider: "demo" },
+    { model_id: "epfl-llm/meditron-7b" },
+    { model_id: "private/meditron-70b" },
+    { available: false },
+    { enabled: false },
+    { available: undefined },
+    { input_price_per_million_rial: null },
+    { output_price_per_million_rial: null },
+  ])
+    assert.equal(matchesCheckpoint(profile, { ...model, ...change }), false);
+  assert.equal(matchesCheckpoint({ links: {} }, model), false);
+  assert.equal(
+    matchesCheckpoint(
+      { links: { huggingface: "https://other.example/" + model.model_id } },
+      model,
+    ),
+    false,
   );
 });

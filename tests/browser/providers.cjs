@@ -41,6 +41,7 @@ const rows = [
     capabilities: { reasoning: true, tool_calling: true },
   },
   { id: "private/opaque" },
+  { id: "epfl-llm/meditron-70b", name: "Meditron 70B" },
 ];
 let calls = 0,
   probes = 0;
@@ -165,6 +166,14 @@ async function run() {
         "wide layout " + width,
       );
     }
+    await button("تنظیمات Meditron 70B").click();
+    await p.locator("[name=input]").fill("0");
+    await p.locator("[name=output]").fill("0");
+    await p.locator("[name=enabled]").check();
+    await p.getByText(/مجوز کاربران/).click();
+    await p.getByLabel(env.PROVIDER_TEST_MEMBER, { exact: true }).check();
+    await button("ذخیرهٔ مدل").click();
+    await p.locator("dialog[open]").waitFor({ state: "hidden" });
     await p.context().clearCookies();
     await p.goto(base + "/chat");
     await p.getByLabel("نام کاربری").fill(env.PROVIDER_TEST_MEMBER);
@@ -193,6 +202,20 @@ async function run() {
           document.querySelector("dialog").clientWidth + 1,
       ),
     );
+    await button("انجام شد").click();
+    await p.locator("#prompt").fill("پیش‌نویس مدل");
+    await button("باز کردن گفتگوها").click();
+    await p.locator('a.nav-item[href="/medical-models"]').click();
+    await p.locator('.model-link[href*="/meditron"]').click();
+    await button("گفتگو با این مدل").click();
+    await button("حذف از انتخاب Meditron 70B").waitFor();
+    assert.equal(await p.locator("#prompt").inputValue(), "پیش‌نویس مدل");
+    await p.locator(".profile-link").click();
+    await p.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
+    await p.context().clearCookies();
+    await p.reload();
+    await p.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
+    assert.equal(await p.locator(".launch-chat").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
       "Provider UI, automatic preview, sync, publication, grants, selector and responsive checks passed",

@@ -48,6 +48,10 @@ async function run() {
   try {
     await login(env.PROVIDER_TEST_ADMIN, env.PROVIDER_TEST_PASSWORD);
     await page.locator("#prompt").fill("پیش‌نویس مدیریت");
+    await page.locator('a.nav-item[href="/medical-models"]').click();
+    await page.locator(".model-link").first().click();
+    await page.locator('a.nav-item[href="/chat"]').click();
+    assert.equal(await page.locator("#prompt").inputValue(), "پیش‌نویس مدیریت");
     await button("تنظیمات").click();
     await page.getByText("نمای کلی سامانه").waitFor();
     await button("بازگشت به گفتگو").click();

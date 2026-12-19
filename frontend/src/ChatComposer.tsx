@@ -1,3 +1,6 @@
+import { models as profiles } from "./catalog/data";
+import { matchesCheckpoint } from "./catalog/mapping";
+import { BookOpen } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -342,6 +345,22 @@ export function ChatComposer(
           )}
         </div>
       </form>
+      {selected.map((id) => {
+        const m = models.find((model) => model.id === id);
+        const profile = m && profiles.find((p) => matchesCheckpoint(p, m));
+        return (
+          profile && (
+            <a
+              key={id}
+              href={"/medical-models/" + profile.slug}
+              className="profile-link"
+            >
+              <BookOpen />
+              شناسنامهٔ <bdi>{profile.name}</bdi>
+            </a>
+          )
+        );
+      })}
       <div className="composer-note">
         {props.exhausted
           ? "اعتبار آزاد برای مدل انتخابی کافی نیست."

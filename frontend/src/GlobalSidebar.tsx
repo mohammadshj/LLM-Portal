@@ -132,7 +132,7 @@ export function GlobalSidebar({
               {!compact && (
                 <>
                   <span>تاریخچه گفتگوها</span>
-                  <ChevronDown />
+                  <ChevronDown className="history-chevron" />
                 </>
               )}
             </button>

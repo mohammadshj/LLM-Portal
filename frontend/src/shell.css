@@ -84,7 +84,7 @@
   height: 19px;
 }
 .nav-item small,
-.history-section .nav-item svg:last-child {
+.history-section .nav-item .history-chevron {
   margin-inline-start: auto;
 }
 .nav-item small {
@@ -109,7 +109,7 @@
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-.history-section button[aria-expanded="true"] svg:last-child {
+.history-section button[aria-expanded="true"] .history-chevron {
   transform: rotate(180deg);
 }
 .history-section .search {

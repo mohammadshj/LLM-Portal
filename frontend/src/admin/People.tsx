@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Dialog, number } from "../ui";
-import { money } from "../credit";
+import { creditReference, money } from "../credit";
 import type { Credit } from "../types";
 import {
   AdminContext,
@@ -81,7 +81,7 @@ export function Funds({
   const [op, choose] = useState<keyof typeof actions>(
     refund ? "refund" : "grant",
   );
-  const [reference] = useState(() => crypto.randomUUID());
+  const [reference] = useState(creditReference);
   const { ask, dialog } = useCommit();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

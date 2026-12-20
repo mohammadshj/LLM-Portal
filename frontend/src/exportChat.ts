@@ -9,6 +9,11 @@ export function downloadChat(chat: Detail) {
         "## " +
         (m.role === "user" ? "شما" : m.model_name || "پاسخ مدل") +
         "\n\n" +
+        (m.images?.length
+          ? "[تصاویر خصوصی پیوست‌شده، " +
+            m.images.length.toLocaleString("fa-IR") +
+            " مورد]\n\n"
+          : "") +
         m.content,
     ),
   ].join("\n\n");

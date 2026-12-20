@@ -307,6 +307,7 @@ def send_message(
     reasoning=None,
     edit_of=None,
     expected_leaf=UNSPECIFIED,
+    image_ids=None,
 ):
     """Original JSON API, using the same cancellation, deadlines and accounting as SSE."""
     turn, jobs = reserve_turn(
@@ -319,6 +320,7 @@ def send_message(
         reasoning,
         edit_of,
         expected_leaf,
+        image_ids=image_ids,
     )
     for job in jobs:
         if job.model.connection is not None:

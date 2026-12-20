@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from . import adapters
+from .images import provider_messages
 from .discovery_http import credential, DiscoveryError, PinnedTransport
 
 import httpx
@@ -151,6 +152,8 @@ def _check_http(status):
         message = "سرویس مدل دسترسی این اتصال را نپذیرفت. مدیر سامانه مجوز اتصال را بررسی کند."
     elif status == 429:
         message = "سقف درخواست یا اعتبار سرویس مدل رسیده است. بعداً تلاش کنید."
+    elif status == 413:
+        message = "حجم ورودی برای این سرویس زیاد است. تصاویر کوچک‌تر یا تعداد کمتری ارسال کنید."
     elif status in (400, 422):
         message = "سرویس مدل درخواست را نپذیرفت. شناسهٔ مدل، ظرفیت گفتگو و پارامترهای اتصال را بررسی کنید."
     elif status == 402:
@@ -413,6 +416,13 @@ async def stream_complete(model, messages, level=None):
         return
 
     with _diagnostics(model) as details:
+        if any(m.get("images") for m in messages):
+            try:
+                messages = await asyncio.to_thread(provider_messages, messages)
+            except Exception:
+                raise ProviderError(
+                    "خواندن تصویر پیوست‌شده ممکن نیست.", code="image_unavailable"
+                ) from None
         url, headers, payload = _target(model, messages, level)
         expose = (
             model.reasoning_policy != "hidden"

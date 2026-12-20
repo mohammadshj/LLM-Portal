@@ -132,3 +132,32 @@ DISCOVERY_REGISTRY_OFFLINE = (
 LLM_CREDENTIAL_KEYS = [
     k.strip() for k in os.getenv("LLM_CREDENTIAL_KEYS", "").split(",") if k.strip()
 ]
+
+# Private upload volume. No public media URL or static route.
+MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "private-media"))
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "file_permissions_mode": 0o600,
+            "directory_permissions_mode": 0o700,
+        },
+    },
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+def image_limit(name, default, ceiling):
+    value = int(os.getenv(name, str(default)))
+    if not 1 <= value <= ceiling:
+        raise ImproperlyConfigured(f"{name} must be between 1 and {ceiling}")
+    return value
+
+
+VISION_MAX_IMAGES = image_limit("VISION_MAX_IMAGES", 4, 12)
+VISION_MAX_BYTES = image_limit("VISION_MAX_BYTES", 5242880, 10485760)
+VISION_MAX_PIXELS = image_limit("VISION_MAX_PIXELS", 12000000, 20000000)
+VISION_MAX_EDGE = image_limit("VISION_MAX_EDGE", 6144, 8192)
+VISION_IMAGE_TOKENS = image_limit("VISION_IMAGE_TOKENS", 2048, 65536)
+VISION_CONTEXT_BYTES = image_limit("VISION_CONTEXT_BYTES", 16777216, 33554432)
+VISION_UPLOAD_HOURS = image_limit("VISION_UPLOAD_HOURS", 24, 168)

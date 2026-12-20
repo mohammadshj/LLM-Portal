@@ -6,10 +6,11 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.conf import settings as portal_settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ConfigurationError
 from django.db import transaction
-from . import billing
+from . import billing, images
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -188,7 +189,10 @@ def _origin(model):
     return hashlib.sha256(repr(target).encode()).hexdigest()
 
 
-def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
+def _admission_plan(
+    chat, models, content, thinking, reasoning, history_ids, attachments
+):
+    history = images.history_images(chat, history_ids)
     plans = []
     for configured in models:
         try:
@@ -227,6 +231,26 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
         origin = _origin(model)
         count = input_counter(model.tokenizer_name)
         messages = []
+        image_bytes = image_count = 0
+
+        def user_message(text, files):
+            nonlocal image_bytes, image_count
+            if files:
+                images.require_vision(model)
+                image_bytes += sum(file.size for file in files)
+                image_count += len(files)
+                if (
+                    image_count > images.MAX_CONTEXT_IMAGES
+                    or image_bytes > portal_settings.VISION_CONTEXT_BYTES
+                ):
+                    raise ValidationError(
+                        "حجم یا تعداد تصاویر تاریخچه بیش از حد مجاز است. گفتگوی تازه بسازید."
+                    )
+                messages.append({"role": "user", "content": text, "images": files})
+            else:
+                messages.append({"role": "user", "content": text})
+            return count(text) + len(files) * portal_settings.VISION_IMAGE_TOKENS
+
         bound = model.framing_tokens
         minimum_output = max(
             1, model.adaptive_min_output or 1, settings.get("budget", 0) + 1
@@ -242,12 +266,12 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
             model=model,
             parent_id__in=history_ids,
         ).order_by("id")
-        fields = ["parent__content", "content"]
+        fields = ["parent_id", "parent__content", "content"]
         if origin:
             fields += ["reasoning_origin", "reasoning_content"]
-        for question, answer, *preserved in prior.values_list(*fields).iterator(
-            chunk_size=16
-        ):
+        for parent_id, question, answer, *preserved in prior.values_list(
+            *fields
+        ).iterator(chunk_size=16):
             assistant = {"role": "assistant", "content": answer}
             if origin:
                 if preserved[0] != origin:
@@ -256,10 +280,10 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
                     )
                 if preserved[1] is not None:
                     assistant["reasoning_content"] = preserved[1]
-            messages.extend([{"role": "user", "content": question}, assistant])
+            bound += user_message(question, history.get(parent_id, []))
+            messages.append(assistant)
             bound += (
                 2 * model.framing_tokens
-                + count(question)
                 + count(answer)
                 + count(assistant.get("reasoning_content", ""))
             )
@@ -267,8 +291,7 @@ def _admission_plan(chat, models, content, thinking, reasoning, history_ids):
                 raise ValidationError(
                     "ظرفیت تاریخچهٔ مدل تکمیل شده است؛ گفتگوی تازه بسازید."
                 )
-        messages.append({"role": "user", "content": content})
-        bound += count(content) + model.framing_tokens
+        bound += user_message(content, attachments) + model.framing_tokens
         model.max_output_tokens = min(
             model.max_output_tokens, model.context_window - bound
         )
@@ -340,6 +363,7 @@ def reserve_turn(
     expected_leaf=UNSPECIFIED,
     *,
     estimate=False,
+    image_ids=None,
 ):
     with transaction.atomic():
         account = (
@@ -421,7 +445,12 @@ def reserve_turn(
             account.refresh_from_db()
         if chat and chat.messages.filter(role="user", status="running").exists():
             raise RequestConflict("در این گفتگو درخواستی در حال پردازش است.")
-        plans = _admission_plan(chat, models, content, thinking, reasoning, history_ids)
+        attachments = images.resolve_images(user, chat, image_ids, edit_of, estimate)
+        if not content.strip() and not attachments:
+            raise ValidationError("پیام یا تصویر لازم است.")
+        plans = _admission_plan(
+            chat, models, content, thinking, reasoning, history_ids, attachments
+        )
         available = billing.balance(account)["credit_available_rial"]
         try:
             limits, holds = priced_outputs(plans, available, estimate)
@@ -456,6 +485,7 @@ def reserve_turn(
             request_id=request_id or uuid.uuid4(),
             lease_until=timezone.now() + LEASE,
         )
+        images.bind_images(turn, attachments)
         jobs = []
         for model, messages, bound, level, origin, settings in plans:
             limit = limits[model.pk]

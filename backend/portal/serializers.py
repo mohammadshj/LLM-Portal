@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from .images import accepts_images, metadata
 from .capabilities import runtime_model
 from .model_catalog import describe_model
 from .models import Conversation, LanguageModel, Message
@@ -24,6 +25,7 @@ class ModelSerializer(serializers.ModelSerializer):
         ):
             data["reasoning_sources"] = model.reasoning_sources
             data.update(describe_model(instance, model))
+            data["accepts_images"] = accepts_images(model)
         return data
 
     class Meta:
@@ -44,6 +46,15 @@ class ModelSerializer(serializers.ModelSerializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    images = serializers.SerializerMethodField()
+
+    def get_images(self, obj):
+        return (
+            [metadata(link.image) for link in obj.image_links.all()]
+            if obj.role == "user"
+            else []
+        )
+
     free_tariff = serializers.SerializerMethodField()
 
     def get_free_tariff(self, obj):
@@ -61,6 +72,7 @@ class MessageSerializer(serializers.ModelSerializer):
             "id",
             "role",
             "content",
+            "images",
             "model_name",
             "model_id",
             "parent_id",
@@ -104,7 +116,16 @@ class BranchSelectionSerializer(serializers.Serializer):
     )
 
 
+class ImageTargets(serializers.Serializer):
+    model_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), min_length=1, max_length=3
+    )
+
+
 class SendSerializer(serializers.Serializer):
+    image_ids = serializers.ListField(
+        child=serializers.UUIDField(), max_length=12, required=False
+    )
     edit_of = serializers.IntegerField(min_value=1, required=False)
     expected_leaf = serializers.IntegerField(
         min_value=1, allow_null=True, required=False
@@ -117,7 +138,9 @@ class SendSerializer(serializers.Serializer):
         required=False,
     )
     request_id = serializers.UUIDField(required=False)
-    content = serializers.CharField(max_length=12000, trim_whitespace=True)
+    content = serializers.CharField(
+        max_length=12000, trim_whitespace=True, allow_blank=True, default=""
+    )
     model_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         min_length=1,

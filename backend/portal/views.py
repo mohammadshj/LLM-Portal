@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, Sum
@@ -87,6 +88,12 @@ def me(request):
     return Response(
         {
             "username": request.user.username,
+            "image_limits": {
+                "count": settings.VISION_MAX_IMAGES,
+                "bytes": settings.VISION_MAX_BYTES,
+                "pixels": settings.VISION_MAX_PIXELS,
+                "edge": settings.VISION_MAX_EDGE,
+            },
             "is_staff": is_portal_admin(request.user),
             "enable_model_comparison": SystemSettings.comparison_enabled(),
             "token_limit": account.token_limit,
@@ -239,7 +246,9 @@ def branch_detail(conversation, errors=()):
             Q(pk__in=branch.path)
             | Q(parent_id__in=branch.path)
             | Q(role="assistant", parent__isnull=True)
-        ).select_related("model")
+        )
+        .select_related("model")
+        .prefetch_related("image_links__image")
     )
     active_request_id = next(
         (

@@ -31,7 +31,11 @@ const statusText = {
   failed: "ناموفق",
   cancelled: "متوقف شد",
 };
-type Retry = (content: string, modelId?: number | null) => void;
+type Retry = (
+  content: string,
+  modelId?: number | null,
+  images?: Message["images"],
+) => void;
 
 function ResponseCost({ m }: { m: Message }) {
   const label =
@@ -289,7 +293,9 @@ const ResponseCard = memo(function ResponseCard({
             (m.status === "failed" || m.status === "cancelled") && (
               <button
                 className="retry"
-                onClick={() => retry(question.content, m.model_id)}
+                onClick={() =>
+                  retry(question.content, m.model_id, question.images ?? [])
+                }
               >
                 <RotateCcw />
                 آماده‌سازی ارسال مجدد

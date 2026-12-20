@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
@@ -541,4 +542,38 @@ class CreditTransaction(models.Model):
         indexes = [
             models.Index(fields=["user", "model", "created_at"]),
             models.Index(fields=["kind", "created_at"]),
+        ]
+
+
+class ChatImage(models.Model):
+    """Staged privately for a single owner, then bound to one conversation."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    conversation = models.ForeignKey(Conversation, null=True, on_delete=models.CASCADE)
+    file = models.FileField(upload_to="chat-images/%Y/%m/%d")
+    mime = models.CharField(max_length=16)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    size = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class MessageImage(models.Model):
+    # Revisions can retain the original pixels without copying private files.
+    message = models.ForeignKey(
+        Message, on_delete=models.CASCADE, related_name="image_links"
+    )
+    image = models.ForeignKey(ChatImage, on_delete=models.CASCADE)
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["message", "position"], name="unique_image_position"
+            ),
+            models.UniqueConstraint(
+                fields=["message", "image"], name="unique_message_image"
+            ),
         ]

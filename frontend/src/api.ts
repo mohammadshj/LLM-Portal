@@ -81,3 +81,50 @@ export async function api<T>(
     throw new Error("پاسخ سامانه قابل خواندن نبود. دوباره تلاش کنید.");
   }
 }
+
+// XHR provides upload progress while the chat stream continues to use fetch.
+export async function uploadImage(
+  file: File,
+  models: number[],
+  signal: AbortSignal,
+  progress: (pct: number) => void,
+): Promise<import("./types").ChatImage> {
+  if (!csrfToken) await refreshCsrf();
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const body = new FormData();
+    body.append("image", file, "image");
+    for (const id of models) body.append("model_ids", String(id));
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/images/");
+    xhr.setRequestHeader("X-CSRFToken", csrfToken);
+    xhr.responseType = "json";
+    xhr.timeout = 120000;
+    const abort = () => xhr.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    xhr.onloadend = () => signal.removeEventListener("abort", abort);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total)
+        progress(Math.round((100 * e.loaded) / e.total));
+    };
+    xhr.onload = () => {
+      if (xhr.status === 201 && xhr.response?.id) return resolve(xhr.response);
+      const detail = xhr.response?.detail ?? xhr.response?.[0];
+      reject(
+        new Error(
+          xhr.status === 413
+            ? "حجم تصویر بیش از حد مجاز است."
+            : xhr.status === 403
+              ? "دسترسی به مدل یا نشست را بررسی کنید."
+              : typeof detail === "string"
+                ? detail
+                : "بارگذاری تصویر انجام نشد.",
+        ),
+      );
+    };
+    xhr.onerror = xhr.ontimeout = () =>
+      reject(new Error("ارتباط هنگام بارگذاری تصویر قطع شد."));
+    xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+    xhr.send(body);
+  });
+}

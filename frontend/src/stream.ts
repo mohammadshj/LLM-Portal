@@ -45,6 +45,7 @@ export async function streamChat(
   body: {
     content: string;
     model_ids?: number[];
+    image_ids?: string[];
     edit_of?: number;
     expected_leaf?: number | null;
     reasoning?: Record<number, ReasoningSettings>;

@@ -1,8 +1,9 @@
 import { composeMessages, type LiveTurn } from "./composeMessages";
-import type { Credit } from "./types";
+import { type DraftImage, visionAllowed } from "./attachmentRules";
+import type { Credit, ChatImage } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { reconcileSelection } from "./preferences";
-import { api, ModelAccessError } from "./api";
+import { api, ModelAccessError, uploadImage } from "./api";
 import { ready, selectionFor } from "./reasoning";
 import { streamChat } from "./stream";
 import type { ChatEvent } from "./stream";
@@ -25,6 +26,7 @@ type Chat = {
   mode?: "chat" | "compare";
   single?: number[];
   prompt: string;
+  uploads?: DraftImage[];
   selection?: number[];
   thinking?: Record<number, ReasoningSettings>;
   detail?: Detail;
@@ -130,6 +132,8 @@ export function useChats(
     mounted.current = true;
     return () => {
       mounted.current = false;
+      for (const chat of Object.values(current.current))
+        for (const item of chat.uploads ?? []) item.controller?.abort();
       for (const run of sends.current.values()) run.controller.abort();
       for (const read of reads.current.values()) read.abort();
       for (const timer of polls.current.values()) clearTimeout(timer);
@@ -161,6 +165,82 @@ export function useChats(
   function edit(id: number, change: (chat: Chat) => Chat) {
     replace({ ...current.current, [id]: change(current.current[id] ?? empty) });
   }
+  function forget(item: DraftImage) {
+    item.controller?.abort();
+    if (item.image && !item.saved)
+      void api("images/" + item.image.id + "/", "DELETE").catch(() => {
+        /* Also expires on server. */
+      });
+  }
+
+  function removeImage(key: string) {
+    if (sends.current.has(activeId)) return;
+    const items = current.current[activeId]?.uploads ?? [];
+    const item = items.find((i) => i.key === key);
+    if (item) forget(item);
+    edit(activeId, (c) => ({
+      ...c,
+      uploads: items.filter((i) => i.key !== key),
+    }));
+  }
+
+  function addImages(files: File[], models: number[]) {
+    const id = activeId;
+    if (sends.current.has(id)) return;
+    for (const file of files) {
+      const key = requestId(),
+        controller = new AbortController();
+      const item: DraftImage = { key, file, controller, progress: 0 };
+      edit(id, (c) => ({ ...c, uploads: [...(c.uploads ?? []), item] }));
+      function update(values: Partial<DraftImage>) {
+        if (
+          !mounted.current ||
+          !current.current[id]?.uploads?.some((i) => i.key === key)
+        )
+          return;
+        edit(id, (c) => ({
+          ...c,
+          uploads: c.uploads?.map((i) =>
+            i.key === key ? { ...i, ...values } : i,
+          ),
+        }));
+      }
+      void uploadImage(file, models, controller.signal, (progress) =>
+        update({ progress }),
+      )
+        .then((image) => {
+          if (controller.signal.aborted) {
+            forget({ ...item, image });
+            return;
+          }
+          update({
+            image,
+            progress: 100,
+            file: undefined,
+            controller: undefined,
+          });
+        })
+        .catch((e) => {
+          if (!controller.signal.aborted)
+            update({ error: errorMessage(e), controller: undefined });
+        });
+    }
+  }
+
+  function restoreImages(images: ChatImage[]) {
+    const items = current.current[activeId]?.uploads ?? [];
+    for (const item of items) forget(item);
+    edit(activeId, (c) => ({
+      ...c,
+      uploads: images.map((image) => ({
+        image,
+        progress: 100,
+        key: image.id,
+        saved: true,
+      })),
+    }));
+  }
+
   function invalidateRead(id: number) {
     reads.current.get(id)?.abort();
     clearTimeout(polls.current.get(id));
@@ -216,13 +296,23 @@ export function useChats(
     }
   }
 
+  function discardUnsentDraft() {
+    if (activeId < 0 && !sends.current.has(activeId)) {
+      for (const item of current.current[activeId]?.uploads ?? []) forget(item);
+      const next = { ...current.current };
+      delete next[activeId];
+      replace(next);
+    }
+  }
   function newChat(modelId?: number) {
+    discardUnsentDraft();
     const id = nextDraft.current--;
     if (modelId != null)
       edit(id, (c) => ({ ...c, mode: "chat", single: [modelId] }));
     setActiveId(id);
   }
   function open(id: number) {
+    discardUnsentDraft();
     setActiveId(id);
     void load(id);
   }
@@ -264,8 +354,19 @@ export function useChats(
     const state = current.current[source] ?? empty;
     const content = (revision?.content ?? state.prompt).trim();
     const inherit = revision && !revision.changeModels;
+    const uploads = state.uploads ?? [];
+    const images = revision
+      ? (revision.question.images ?? [])
+      : uploads.flatMap((item) => (item.image ? [item.image] : []));
     if (
-      !content ||
+      (!content && !images.length) ||
+      (!revision && uploads.length !== images.length) ||
+      (!inherit &&
+        images.length > 0 &&
+        !visionAllowed(
+          selected.map((m) => m.id),
+          selected,
+        )) ||
       (!inherit &&
         (!selected.length ||
           selected.some(
@@ -316,7 +417,7 @@ export function useChats(
         }));
     const sentAt = performance.now();
     const messages: Message[] = [
-      { ...common, id: -1, role: "user", content, model_name: null },
+      { ...common, id: -1, role: "user", content, images, model_name: null },
       ...targets.map((m) => ({
         ...common,
         id: -1 - m.id,
@@ -334,6 +435,7 @@ export function useChats(
     edit(source, (c) => ({
       ...c,
       prompt: revision ? c.prompt : "",
+      uploads: revision ? c.uploads : [],
       error: undefined,
       live: {
         id: run.id,
@@ -347,7 +449,7 @@ export function useChats(
         const conversation = await api<Conversation>(
           "conversations/",
           "POST",
-          { title: content.slice(0, 80) },
+          { title: content.slice(0, 80) || "گفتگوی تصویری" },
           run.controller.signal,
         );
         if (!mounted.current) return;
@@ -376,6 +478,7 @@ export function useChats(
             : selected.map((m) => m.id),
           reasoning: inherit ? undefined : reasoning,
           edit_of: revision?.question.id,
+          image_ids: images.length ? images.map((i) => i.id) : undefined,
           expected_leaf: state.detail?.active_leaf ?? null,
           request_id: run.id,
         },
@@ -414,6 +517,7 @@ export function useChats(
             ...c,
             live: undefined,
             prompt: revision ? c.prompt : c.prompt || content,
+            uploads: revision ? c.uploads : uploads,
           }));
         await load(id);
       }
@@ -476,6 +580,7 @@ export function useChats(
     try {
       await api(`conversations/${id}/`, "DELETE");
       const all = { ...current.current };
+      for (const item of all[id]?.uploads ?? []) forget(item);
       delete all[id];
       replace(all);
       const fresh = nextDraft.current--;
@@ -499,6 +604,9 @@ export function useChats(
   });
   return {
     activeId,
+    addImages,
+    removeImage,
+    restoreImages,
     reconcileModels,
     chat,
     messages,

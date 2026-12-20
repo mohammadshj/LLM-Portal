@@ -21,11 +21,13 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      MEDIA_ROOT: /app/private-media
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - static_data:/app/staticfiles
+      - private_media:/app/private-media
     restart: unless-stopped
   web:
     build:
@@ -45,9 +47,12 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      MEDIA_ROOT: /app/private-media
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - private_media:/app/private-media
     command:
       - sh
       - -ec
@@ -55,7 +60,8 @@ services:
         minute=0
         while true; do
           python manage.py recover_reservations
-          if [ "$$minute" -eq 0 ]; then python manage.py purge_history; fi
+          if [ "$$((minute % 60))" -eq 0 ]; then python manage.py purge_uploads; fi
+          if [ "$$minute" -eq 0 ]; then python manage.py purge_history; python manage.py purge_uploads --sweep; fi
           minute=$$(( (minute + 1) % 1440 ))
           sleep 60
         done
@@ -63,3 +69,4 @@ services:
 volumes:
   postgres_data:
   static_data:
+  private_media:

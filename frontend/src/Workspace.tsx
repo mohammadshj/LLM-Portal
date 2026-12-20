@@ -27,7 +27,7 @@ import {
 } from "./preferences";
 
 import { downloadChat } from "./exportChat";
-import type { User, Model, Conversation, Detail } from "./types";
+import type { User, Model, Conversation, Detail, ChatImage } from "./types";
 
 import { ready } from "./reasoning";
 import { useChats } from "./useChats";
@@ -253,7 +253,12 @@ export function Workspace({
       setLoggingOut(false);
     }
   }
-  function prepare(text: string, modelId?: number | null) {
+  function prepare(
+    text: string,
+    modelId?: number | null,
+    images?: ChatImage[],
+  ) {
+    if (images) chats.restoreImages(images);
     chats.setPrompt(text);
     if (modelId && models.some((m) => m.id === modelId))
       choose([modelId], "chat");
@@ -397,6 +402,9 @@ export function Workspace({
                         <MessageList
                           actions={{
                             comparisonEnabled,
+                            canUseImages:
+                              selectedModels.length > 0 &&
+                              selectedModels.every((m) => m.accepts_images),
                             canUseModel: (id) =>
                               usable.some((m) => m.id === id),
                             stopModel: async (request, model) => {
@@ -449,6 +457,10 @@ export function Workspace({
                     </Thread>
                   )}
                   <ChatComposer
+                    uploads={chat.uploads ?? []}
+                    addImages={(files) => chats.addImages(files, selected)}
+                    removeImage={chats.removeImage}
+                    limits={user.image_limits}
                     key={"composer-" + activeId}
                     models={models}
                     selected={selected}

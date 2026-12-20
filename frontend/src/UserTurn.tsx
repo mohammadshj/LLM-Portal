@@ -1,3 +1,4 @@
+import { ImageGallery } from "./Vision";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, UserRound } from "lucide-react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -7,6 +8,7 @@ import type { Revision } from "./useChats";
 
 export type VersionActions = {
   comparisonEnabled: boolean;
+  canUseImages: boolean;
   stopModel: (request: string, model: number) => Promise<void>;
   feedback: (id: number, value: "up" | "down" | "") => Promise<void>;
   versions: Record<number, number[]>;
@@ -35,6 +37,11 @@ export function UserTurn({
     (!actions.comparisonEnabled && replies.length > 1) ||
     replies.some((reply) => !actions.canUseModel(reply.model_id));
   const changeModels = needsComposer || useComposer;
+  const hasImages = !!question.images?.length;
+  const valid = !!draft?.trim() || hasImages;
+  const compatible =
+    !changeModels ||
+    (actions.canUseSelection && (!hasImages || actions.canUseImages));
   const versions = actions.versions[question.id] ?? [question.id];
   const index = versions.indexOf(question.id);
   function arrow(label: string, target: number | undefined, older: boolean) {
@@ -87,9 +94,12 @@ export function UserTurn({
               <Pencil />
             </button>
           )}
-          <CopyButton text={question.content} label="کپی پیام" />
+          {question.content && (
+            <CopyButton text={question.content} label="کپی پیام" />
+          )}
         </div>
       </div>
+      {hasImages && <ImageGallery images={question.images!} />}
       {draft === null ? (
         <MarkdownRenderer text={question.content} user />
       ) : (
@@ -97,11 +107,7 @@ export function UserTurn({
           className="revision-editor"
           onSubmit={(e) => {
             e.preventDefault();
-            if (
-              draft.trim() &&
-              !actions.locked &&
-              (!changeModels || actions.canUseSelection)
-            )
+            if (valid && !actions.locked && compatible)
               actions.save({ question, replies, content: draft, changeModels });
           }}
         >
@@ -127,6 +133,11 @@ export function UserTurn({
                 : "استفاده از مدل و تنظیمات کادر ارسال"}
             </label>
           )}
+          {changeModels && hasImages && !actions.canUseImages && (
+            <small role="alert">
+              برای این تصاویر، مدل دارای بینایی انتخاب کنید.
+            </small>
+          )}
           {needsComposer && (
             <small>این نسخه با مدل انتخابی کادر ارسال پاسخ می‌گیرد.</small>
           )}
@@ -139,11 +150,7 @@ export function UserTurn({
           <div>
             <button
               className="primary"
-              disabled={
-                actions.locked ||
-                !draft.trim() ||
-                (changeModels && !actions.canUseSelection)
-              }
+              disabled={actions.locked || !valid || !compatible}
             >
               ذخیره و ارسال
             </button>

@@ -8,3 +8,5 @@ dist/
 staticfiles/
 .playwright/
 .ruff_cache/
+
+private-media/

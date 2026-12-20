@@ -45,3 +45,15 @@ node tests/browser/admin.cjs
 ```
 
 The test checks the draft across navigation, group access, ledger and transaction detail, edits, reloads, route guards, mobile navigation, desktop and narrow widths, theme, LTR layout and logout. The optional screenshot directory must already exist. Run `node tests/browser/catalog.cjs` to check the public portal.
+
+## Private image uploads
+
+Use the local ASGI and Vite setup and the backend variables in the provider scenario. Install the backend requirements, activate the Python environment and run migrations on a disposable PostgreSQL database. The test runner must share the backend database and network namespace. Use temporary private media storage. Run this separately from other tests using port 11982.
+
+```sh
+export NODE_PATH=/tmp/portal-browser/node_modules CHROMIUM_BIN=/usr/bin/chromium
+export PORTAL_TEST_LOCAL=1 PORTAL_TEST_URL=http://127.0.0.1:5173
+node tests/browser/vision.cjs
+```
+
+The runner creates a temporary account, grants, models and a loopback Chat Completions server. It checks invalid files, multiple attachments, removal, drag and drop, paste, model compatibility, narrow screens, image-only streaming, follow-up context, the gallery, history and editing. All images are synthetic. Set `PORTAL_SCREENSHOTS` to an existing directory to save screenshots.

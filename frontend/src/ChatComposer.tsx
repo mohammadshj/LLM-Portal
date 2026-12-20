@@ -1,6 +1,9 @@
 import { models as profiles } from "./catalog/data";
 import { matchesCheckpoint } from "./catalog/mapping";
-import { BookOpen } from "lucide-react";
+import { UploadStrip } from "./Vision";
+import { checkFiles, visionAllowed, type DraftImage } from "./attachmentRules";
+import type { ImageLimits } from "./types";
+import { BookOpen, ImagePlus, ImageOff, ShieldCheck } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -218,6 +221,10 @@ function ModelSelector({
 
 export function ChatComposer(
   props: SelectorProps & {
+    uploads: DraftImage[];
+    addImages: (files: File[]) => void;
+    removeImage: (key: string) => void;
+    limits: ImageLimits;
     prompt: string;
     setPrompt: (v: string) => void;
     processing: boolean;
@@ -232,6 +239,29 @@ export function ChatComposer(
   const { models, selected, processing, stopping, locked, prompt, setPrompt } =
     props;
   const [picker, setPicker] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const vision = visionAllowed(selected, models);
+  const compatible = vision || !props.uploads.length;
+  const reason = !selected.length
+    ? "برای پیوست تصویر، مدلی با قابلیت بینایی انتخاب کنید."
+    : selected.length === 1
+      ? "مدل انتخابی ورودی تصویر ندارد یا پشتیبانی آن تأیید نشده است."
+      : "برای مقایسهٔ تصویری، همهٔ مدل‌ها باید ورودی تصویر بپذیرند.";
+  const canAttach =
+    vision &&
+    !processing &&
+    !locked &&
+    !props.modelsLoading &&
+    props.uploads.length < props.limits.count;
+  function attach(files: File[]) {
+    if (!files.length || processing || locked || props.modelsLoading) return;
+    if (!vision) return;
+    const message = checkFiles(files, props.uploads.length, props.limits);
+    setImageError(message);
+    if (!message) props.addImages(files);
+  }
   const text = useRef<HTMLTextAreaElement>(null);
   const touch = useMedia("(pointer: coarse)");
   useLayoutEffect(() => {
@@ -245,7 +275,9 @@ export function ChatComposer(
   const canSend =
     !processing &&
     !locked &&
-    !!prompt.trim() &&
+    compatible &&
+    props.uploads.every((item) => !!item.image) &&
+    (!!prompt.trim() || !!props.uploads.length) &&
     selected.length >= (props.mode === "compare" ? 2 : 1) &&
     !props.exhausted &&
     reasoningReady;
@@ -253,11 +285,63 @@ export function ChatComposer(
     <section className="composer-area">
       <form
         className="composer"
+        data-dragging={dragging}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = canAttach ? "copy" : "none";
+            setDragging(canAttach);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!(
+            e.relatedTarget instanceof Node &&
+            e.currentTarget.contains(e.relatedTarget)
+          ))
+            setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          attach(Array.from(e.dataTransfer.files));
+        }}
+        onPaste={(e) => {
+          const files = Array.from(e.clipboardData.files);
+          if (files.length) {
+            e.preventDefault();
+            attach(files);
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           if (canSend) props.send();
         }}
       >
+        <input
+          hidden
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          disabled={!canAttach}
+          aria-label="انتخاب تصاویر"
+          onChange={(e) => {
+            attach(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+        <UploadStrip
+          items={props.uploads}
+          remove={(key) => {
+            setImageError("");
+            props.removeImage(key);
+          }}
+        />
+        {imageError && vision && (
+          <small role="alert" className="image-warning">
+            {imageError}
+          </small>
+        )}
         <label className="sr-only" htmlFor="prompt">
           پیام شما
         </label>
@@ -288,11 +372,25 @@ export function ChatComposer(
         />
         <div className="composer-tools">
           <button
+            type="button"
+            aria-label="پیوست تصویر"
+            aria-describedby="image-hint"
+            className="icon attach-image"
+            disabled={!canAttach}
+            onClick={() => input.current?.click()}
+            title={!vision ? reason : "پیوست تصویر"}
+          >
+            <ImagePlus />
+          </button>
+          <button
             className="picker-button"
             type="button"
             aria-haspopup="dialog"
             disabled={processing || props.modelsLoading}
-            onClick={() => setPicker(true)}
+            onClick={() => {
+              setImageError("");
+              setPicker(true);
+            }}
           >
             <Cpu /> انتخاب مدل <ChevronDown />
           </button>
@@ -345,6 +443,29 @@ export function ChatComposer(
           )}
         </div>
       </form>
+      <small
+        id="image-hint"
+        className={compatible ? "image-hint" : "image-warning"}
+        role={!compatible ? "alert" : undefined}
+      >
+        {!vision ? (
+          <>
+            <ImageOff />
+            {reason} {!compatible && "مدل را تغییر دهید یا تصاویر را حذف کنید."}
+          </>
+        ) : props.uploads.length ? (
+          <>
+            <ShieldCheck />
+            با ارسال پیام، تصاویر برای سرویس مدل‌های انتخابی فرستاده می‌شوند.
+          </>
+        ) : (
+          <>
+            پیش از بارگذاری مشخصات بیمار را بپوشانید. JPEG، PNG یا WebP · حداکثر{" "}
+            {number(props.limits.count)} تصویر، هرکدام تا{" "}
+            {number(props.limits.bytes / 1048576)} مگابایت
+          </>
+        )}
+      </small>
       {selected.map((id) => {
         const m = models.find((model) => model.id === id);
         const profile = m && profiles.find((p) => matchesCheckpoint(p, m));

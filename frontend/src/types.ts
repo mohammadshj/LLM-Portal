@@ -6,7 +6,21 @@ export type Credit = {
   credit_available_rial: number;
   credit_version: number;
 };
+export type ImageLimits = {
+  count: number;
+  bytes: number;
+  pixels: number;
+  edge: number;
+};
+export type ChatImage = {
+  id: string;
+  width: number;
+  height: number;
+  size: number;
+  mime: string;
+};
 export type User = Credit & {
+  image_limits: ImageLimits;
   username: string;
   is_staff: boolean;
   enable_model_comparison: boolean;
@@ -40,6 +54,7 @@ export type ReasoningProfile = {
   exclusive: (keyof ReasoningSettings)[];
 };
 export type Model = {
+  accepts_images?: boolean;
   provider_name?: string;
   model_id?: string;
   canonical_model_id?: string;
@@ -78,6 +93,7 @@ export type Conversation = {
   is_processing?: boolean;
 };
 export type Message = {
+  images?: ChatImage[];
   started?: boolean;
   feedback?: "" | "up" | "down";
   cached_input_tokens?: number | null;

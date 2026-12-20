@@ -40,6 +40,19 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+  exchange-rate-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "manage.py", "update_exchange_rate", "--worker"]
+    stop_grace_period: 130s
+    restart: unless-stopped
   cleanup:
     build:
       context: .

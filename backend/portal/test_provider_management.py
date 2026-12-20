@@ -295,6 +295,36 @@ class WorkspaceTests(TestCase):
         self.assertFalse(conn.encrypted_key)
         self.assertNotIn(SECRET, repr(list(LogEntry.objects.values())))
 
+    def test_sync_preserves_configured_usd_tariff(self):
+        conn = self.create()
+        model = conn.models.get(model_id=ROWS[0]["id"])
+        self.post(
+            "model",
+            id=conn.pk,
+            model_pk=model.pk,
+            model={
+                "name": "Paid",
+                "model_id": model.model_id,
+                "enabled": True,
+                "pricing_currency": "USD",
+                "input_price_per_million_usd": "2",
+                "output_price_per_million_usd": "8",
+                "markup_percent": "10",
+            },
+        )
+        self.read.return_value = {"data": [{**ROWS[0], "pricing": {"input": "99"}}]}
+        self.post("sync", id=conn.pk)
+        model.refresh_from_db()
+        self.assertEqual(
+            (
+                model.pricing_currency,
+                model.input_price_per_million_usd,
+                model.output_price_per_million_usd,
+                model.markup_percent,
+            ),
+            ("USD", 2, 8, 10),
+        )
+
     def test_nvidia_publish_reconcile_history_and_reset(self):
         snap = update_inventory(
             "models.dev",

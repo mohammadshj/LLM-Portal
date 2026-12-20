@@ -3,6 +3,7 @@
 from .capabilities import current_catalog, runtime_model
 from .catalog_metadata import FLAGS
 from .identity import artwork
+from .pricing import PriceBook
 
 
 def describe_model(instance, runtime=None):
@@ -63,7 +64,7 @@ def describe_model(instance, runtime=None):
     }
 
 
-def ready(runtime):
+def chat_ready(runtime):
     return (
         runtime.can_chat
         and not runtime.reasoning_profile.unavailable_required
@@ -71,6 +72,11 @@ def ready(runtime):
             runtime.provider == "demo"
             or bool(runtime.connection and runtime.connection.enabled)
         )
-        and runtime.input_price_per_million_rial is not None
-        and runtime.output_price_per_million_rial is not None
     )
+
+
+def ready(runtime, *, configured=False):
+    if not chat_ready(runtime):
+        return False
+    quote = getattr(runtime, "tariff", None) or PriceBook().quote(runtime)
+    return quote.status == "ok" or (configured and quote.status == "rate_unavailable")

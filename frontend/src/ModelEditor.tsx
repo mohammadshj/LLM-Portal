@@ -1,3 +1,5 @@
+import { TariffEditor } from "./TariffEditor";
+import { tariffFields } from "./tariff";
 import { Choices, useCommit } from "./admin/common";
 import { useEffect, useState } from "react";
 import { Dialog } from "./ui";
@@ -157,8 +159,7 @@ export default function ModelEditor({
         reasoning_policy: field("reasoning_policy"),
         auto_thinking: form.has("auto_thinking"),
       }),
-      input_toman: field("input") || null,
-      output_toman: field("output") || null,
+      ...tariffFields(field),
       context_window: Number(field("context_window")),
       max_output_tokens: Number(field("max_output_tokens")),
       canonical_model: field("canonical_model"),
@@ -235,44 +236,7 @@ export default function ModelEditor({
               />
             </label>
           </div>
-          <h3>تعرفهٔ فروش · تومان برای یک میلیون توکن</h3>
-          <div className="field-grid">
-            <label>
-              تعرفه ورودی
-              <input
-                type="number"
-                dir="ltr"
-                name="input"
-                min="0"
-                max="100000000000"
-                step="0.1"
-                defaultValue={
-                  model?.input_price_per_million_rial == null
-                    ? ""
-                    : model.input_price_per_million_rial / 10
-                }
-              />
-            </label>
-            <label>
-              تعرفه خروجی
-              <input
-                type="number"
-                dir="ltr"
-                name="output"
-                min="0"
-                max="100000000000"
-                step="0.1"
-                defaultValue={
-                  model?.output_price_per_million_rial == null
-                    ? ""
-                    : model.output_price_per_million_rial / 10
-                }
-              />
-            </label>
-          </div>
-          <small>
-            مقدار صفر به معنای رایگان است. تعرفهٔ خالی مانع انتشار می‌شود.
-          </small>
+          <TariffEditor model={model} />
           <label>
             <input
               type="checkbox"

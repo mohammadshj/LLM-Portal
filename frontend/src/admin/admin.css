@@ -693,3 +693,13 @@
   border-radius: var(--radius);
   box-shadow: var(--lift);
 }
+
+.exchange-page > .adm-line, .exchange-page details > form {
+  margin-block: 18px;
+}
+.exchange-page summary { cursor:pointer; font-weight:600 }
+.exchange-page .adm-card {overflow-wrap:anywhere}
+.exchange-page .adm-form {margin-top: 16px}
+.exchange-page .adm-form button {align-self:end}
+.exchange-page .adm-form small {align-content:center}
+.exchange-page .adm-scroll td:last-child {white-space:normal;min-width:12rem;overflow-wrap:anywhere}

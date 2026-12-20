@@ -464,3 +464,21 @@
 .providers .model-group > summary {
   padding-block: 6px;
 }
+
+.tariff-preview {
+  display: grid;
+  gap: .6rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.tariff-grid {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: .5rem;
+  font-size: .85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tariff-grid > div {display: contents;}

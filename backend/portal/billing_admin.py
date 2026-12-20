@@ -11,7 +11,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 
-from . import billing
+from . import billing, pricing
 from .models import BillingPolicy, CreditTransaction
 from .reasoning_admin import CatalogModelForm
 from .billing_reports import export
@@ -37,10 +37,52 @@ class PriceForm(CatalogModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.is_bound:
+            self.data = self.data.copy()
+            self.data.setdefault(
+                self.add_prefix("pricing_currency"), self.instance.pricing_currency
+            )
+            self.data.setdefault(
+                self.add_prefix("markup_percent"), str(self.instance.markup_percent)
+            )
         for side in ("input", "output"):
             self.initial[side + "_toman"] = billing.toman(
                 getattr(self.instance, side + "_price_per_million_rial")
             )
+
+    class Media:
+        js = ["portal/pricing.js"]
+
+    def clean(self):
+        data = super().clean()
+        usd = data.get("pricing_currency") == "USD"
+        if usd:
+            if any(data.get(k) is None for k in pricing.TARIFF_FIELDS[2:4]):
+                raise ValidationError("هر دو قیمت دلاری را وارد کنید.")
+            if any(data.get(k + "_toman") is not None for k in ("input", "output")):
+                raise ValidationError("قیمت ثابت را برای مدل دلاری خالی بگذارید.")
+            self.instance.input_price_per_million_rial = (
+                self.instance.output_price_per_million_rial
+            ) = None
+        else:
+            if self.instance.pricing_currency == "USD" and any(
+                data.get(k + "_toman") is None for k in ("input", "output")
+            ):
+                raise ValidationError("هر دو تعرفه ثابت را وارد کنید.")
+            data.update(
+                input_price_per_million_usd=None,
+                output_price_per_million_usd=None,
+                markup_percent=0,
+            )
+        return data
+
+    def _post_clean(self):
+        super()._post_clean()
+        if (
+            not self.errors
+            and pricing.PriceBook().quote(self.instance).status == "overflow"
+        ):
+            self.add_error(None, "تعرفه تبدیل‌شده بیش از سقف مجاز است.")
 
     def save(self, commit=True):
         for side in ("input", "output"):
@@ -166,6 +208,7 @@ class LedgerAdmin(admin.ModelAdmin):
         "total_tokens",
         "prices",
         "hold",
+        *pricing.ADMIN_FIELDS,
     )
     readonly_fields = fields
     list_display = (
@@ -234,6 +277,15 @@ class LedgerAdmin(admin.ModelAdmin):
             "created_by__username",
             "reference",
         ]
+        fields.extend(
+            [
+                *pricing.ADMIN_FIELDS,
+                "input_tokens",
+                "output_tokens",
+                "calculated_rial",
+                "uncovered_rial",
+            ]
+        )
         return export(queryset.values(*fields), fields, request)
 
     def has_add_permission(self, request):

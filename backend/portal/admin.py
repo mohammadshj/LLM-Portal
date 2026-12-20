@@ -26,6 +26,7 @@ from .probe_admin import probe_view, reset_view
 from . import billing
 from .access_admin import cancel_turns, change_grants, by_balance, by_model_grant
 from .admin_common import audit
+from . import pricing
 from .billing_admin import PriceForm, money_field, manage_credit, ledger_link
 from django.db.models import Sum, Count, Max, Q
 from .discovery import sync_models
@@ -356,6 +357,10 @@ class CatalogAdmin(admin.ModelAdmin):
             for side in ("input", "output"):
                 if side + "_toman" in form.changed_data:
                     fields.append(side + "_price_per_million_rial")
+            if isinstance(obj, LanguageModel) and set(fields).intersection(
+                pricing.TARIFF_FIELDS
+            ):
+                fields.extend(pricing.TARIFF_FIELDS)
             if getattr(form, "override_changed", False):
                 fields.append("reasoning_overrides")
             if (
@@ -456,12 +461,10 @@ class LanguageModelAdmin(CatalogAdmin):
 
     @admin.display(description="ورودی / خروجی (تومان برای یک میلیون)")
     def prices(self, obj):
-        return (
-            "تعرفه ناقص"
-            if None
-            in (obj.input_price_per_million_rial, obj.output_price_per_million_rial)
-            else f"{billing.toman(obj.input_price_per_million_rial)} / {billing.toman(obj.output_price_per_million_rial)}"
-        )
+        q = pricing.PriceBook().quote(obj)
+        if q.status != "ok":
+            return "تعرفه در دسترس نیست"
+        return f"{obj.pricing_currency} · {billing.toman(q.incoming)} / {billing.toman(q.outgoing)}"
 
     @admin.display(description="کاربران / درخواست / مصرف (تومان)")
     def model_stats(self, obj):
@@ -474,7 +477,20 @@ class LanguageModelAdmin(CatalogAdmin):
         )
 
     fieldsets = [
-        ("تعرفه فروش", {"fields": ["input_toman", "output_toman"]}),
+        (
+            "تعرفه فروش",
+            {
+                "fields": [
+                    "pricing_currency",
+                    "input_toman",
+                    "output_toman",
+                    "input_price_per_million_usd",
+                    "output_price_per_million_usd",
+                    "markup_percent",
+                ],
+                "description": "درصد افزوده روی هزینه خام اعمال می‌شود و با حاشیه سود نسبت به فروش تفاوت دارد.",
+            },
+        ),
         (
             None,
             {

@@ -165,7 +165,11 @@ export function Workspace({
     api<Model[]>("models/?catalog=1", "GET", undefined, controller.signal)
       .then((catalog) => {
         if (controller.signal.aborted) return;
-        const allowed = new Set(catalog.filter(available).map((m) => m.id));
+        const allowed = new Set(
+          catalog
+            .filter((m) => available(m) || m.pricing_blocked)
+            .map((m) => m.id),
+        );
         reconcileModels(allowed);
         setPrefs((p) => ({
           ...p,
@@ -206,6 +210,10 @@ export function Workspace({
       return local
         .filter((id) => usable.some((m) => m.id === id))
         .slice(0, target === "chat" ? 1 : 3);
+    // Never redirect a draft to another provider when a rate expires.
+    const blocked = (ids: number[]) =>
+      ids.some((id) => models.some((m) => m.id === id && m.pricing_blocked));
+    if (blocked(previousModels)) return [];
     const prior = previousModels.filter((id) =>
       usable.some((m) => m.id === id),
     );
@@ -215,6 +223,7 @@ export function Workspace({
       (target === "compare" && prior.length >= 2)
     )
       return prior;
+    if (blocked(prefs[target])) return [];
     const saved = prefs[target].filter((id) => usable.some((m) => m.id === id));
     return saved.length
       ? saved

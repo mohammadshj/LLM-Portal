@@ -1,6 +1,7 @@
 import { adminSection } from "./routes";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
+  Coins,
   LayoutDashboard,
   Blocks,
   Boxes,
@@ -26,6 +27,7 @@ import type { User } from "../types";
 import { AdminContext, Loading, type LinkTo } from "./common";
 import "../providers.css";
 import "./admin.css";
+const Exchange = lazy(() => import("./Exchange"));
 const Providers = lazy(() => import("../Providers"));
 const Models = lazy(() => import("./Models"));
 const People = lazy(() => import("./People"));
@@ -42,6 +44,7 @@ const sections = [
   ["billing", "مدیریت اعتبار", Wallet],
   ["usage", "گزارش مصرف", ChartColumn],
   ["transactions", "تراکنش‌ها", ReceiptText],
+  ["exchange-rate", "مدیریت نرخ ارز", Coins],
   ["system", "تنظیمات سامانه", SlidersHorizontal],
   ["logs", "گزارش فعالیت", History],
 ] as const;
@@ -193,7 +196,9 @@ export default function AdminLayout({
             }
           >
             <Suspense fallback={<Loading />}>
-              {key === "providers" ? (
+              {key === "exchange-rate" ? (
+                <Exchange />
+              ) : key === "providers" ? (
                 <Providers />
               ) : key === "models" ? (
                 <Models />

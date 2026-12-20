@@ -1,3 +1,5 @@
+import { tehran, rateLabel, floatingNote } from "./tariff";
+import { money, priced } from "./credit";
 import { useState } from "react";
 import {
   Eye,
@@ -200,9 +202,37 @@ export function CapabilityFilters({
     </div>
   );
 }
-export function ModelDetails({ model: m }: { model: Model }) {
+export function ModelDetails({
+  model: m,
+  showTariffs = true,
+}: {
+  model: Model;
+  showTariffs?: boolean;
+}) {
   const specs = m.specs || {};
   const rows: [string, unknown][] = [
+    ["تعرفه", rateLabel(m)],
+    [
+      "ورودی هر میلیون",
+      showTariffs
+        ? priced(m)
+          ? money(m.input_price_per_million_rial!)
+          : "ناموجود"
+        : null,
+    ],
+    [
+      "خروجی هر میلیون",
+      showTariffs
+        ? priced(m)
+          ? money(m.output_price_per_million_rial!)
+          : "ناموجود"
+        : null,
+    ],
+    [
+      "زمان نرخ (تهران)",
+      m.exchange_rate_updated_at ? tehran(m.exchange_rate_updated_at) : null,
+    ],
+    ["زمان محاسبه", m.pricing_currency === "USD" ? floatingNote : null],
     ["سرویس", m.provider_name],
     ["شناسه", m.model_id],
     ["شناسه مرجع", m.canonical_model_id],

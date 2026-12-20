@@ -161,3 +161,14 @@ VISION_MAX_EDGE = image_limit("VISION_MAX_EDGE", 6144, 8192)
 VISION_IMAGE_TOKENS = image_limit("VISION_IMAGE_TOKENS", 2048, 65536)
 VISION_CONTEXT_BYTES = image_limit("VISION_CONTEXT_BYTES", 16777216, 33554432)
 VISION_UPLOAD_HOURS = image_limit("VISION_UPLOAD_HOURS", 24, 168)
+
+EXCHANGE_RATE_ENABLED = os.getenv("EXCHANGE_RATE_ENABLED", "true").lower() == "true"
+EXCHANGE_RATE_DEFAULTS = {
+    "refresh_seconds": int(os.getenv("EXCHANGE_RATE_REFRESH_SECONDS", "300")),
+    "timeout_seconds": int(os.getenv("EXCHANGE_RATE_REQUEST_TIMEOUT_SECONDS", "10")),
+    "publication_seconds": int(
+        os.getenv("EXCHANGE_RATE_MAX_PUBLICATION_AGE_SECONDS", "5400")
+    ),
+    "quote_seconds": int(os.getenv("EXCHANGE_RATE_MAX_QUOTE_AGE_SECONDS", "21600")),
+    "change_percent": int(os.getenv("EXCHANGE_RATE_MAX_CHANGE_PERCENT", "20")),
+}

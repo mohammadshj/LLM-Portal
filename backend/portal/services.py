@@ -10,7 +10,7 @@ from django.conf import settings as portal_settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ConfigurationError
 from django.db import transaction
-from . import billing, images
+from . import billing, images, pricing, exchange_rate
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -193,6 +193,7 @@ def _admission_plan(
     chat, models, content, thinking, reasoning, history_ids, attachments
 ):
     history = images.history_images(chat, history_ids)
+    prices = pricing.PriceBook()
     plans = []
     for configured in models:
         try:
@@ -210,6 +211,11 @@ def _admission_plan(
             raise ValidationError(
                 "تنظیمات Thinking یا سقف خروجی مدل معتبر نیست."
             ) from None
+        tariff = prices.apply(model)
+        if tariff.status == "rate_unavailable":
+            raise ValidationError(exchange_rate.UNAVAILABLE)
+        if tariff.status != "ok":
+            raise ValidationError("تعرفهٔ معتبر ورودی و خروجی برای مدل تعیین کنید.")
         key = str(model.pk)
         level = thinking.get(key, model.thinking_default)
         profile = model.reasoning_profile
@@ -504,6 +510,7 @@ def reserve_turn(
                 limited_output_tokens=limited,
                 reserved_credit_rial=holds[model.pk],
                 billing_status="reserved",
+                **model.tariff.snapshot(model),
                 input_price_snapshot_rial=model.input_price_per_million_rial,
                 output_price_snapshot_rial=model.output_price_per_million_rial,
                 thinking_level=level,

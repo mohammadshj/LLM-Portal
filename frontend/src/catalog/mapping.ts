@@ -11,6 +11,9 @@ export function matchesCheckpoint(profile: MedicalModel, model: Model) {
     model.output_price_per_million_rial == null
   )
     return false;
+  return sameRepository(profile, model);
+}
+export function sameRepository(profile: MedicalModel, model: Model) {
   const source = profile.links.huggingface;
   if (!source) return false;
   const url = new URL(source);

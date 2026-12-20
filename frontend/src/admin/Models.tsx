@@ -1,3 +1,4 @@
+import { rateLabel } from "../tariff";
 import { useState, useContext } from "react";
 import { Settings2, Plus } from "lucide-react";
 import { type Registry, type Row } from "../providerApi";
@@ -182,10 +183,13 @@ export default function Models() {
                         <summary>
                           <bdi>{m.name}</bdi>
                         </summary>
-                        <ModelDetails model={m} />
+                        <ModelDetails model={m} showTariffs={false} />
                       </details>
                     </div>
                     <small dir="ltr">{m.model_id}</small>
+                    {m.pricing_currency === "USD" && (
+                      <small>{rateLabel(m)}</small>
+                    )}
                   </td>
                   <td>
                     <bdi>{m.provider_name}</bdi>
@@ -197,7 +201,13 @@ export default function Models() {
                     m.input_price_per_million_rial,
                     m.output_price_per_million_rial,
                   ].map((n, i) => (
-                    <td key={i}>{n === null ? "تعیین نشده" : money(n)}</td>
+                    <td key={i}>
+                      {n === null
+                        ? m.pricing_currency === "USD"
+                          ? "ناموجود"
+                          : "تعیین نشده"
+                        : money(n)}
+                    </td>
                   ))}
                   <td>
                     <span className="adm-badge" data-on={m.available}>

@@ -35,6 +35,7 @@ from .provider_registry import PRESETS
 from .probing import check_non_chat
 from .reasoning_contracts import WIRE
 from .serializers import ModelSerializer
+from . import pricing
 from .thinking import POLICIES
 
 
@@ -96,6 +97,10 @@ def editor(model):
     data = current_catalog(model)
     return {
         **card(model),
+        **{
+            k: str(getattr(model, k)) if getattr(model, k) is not None else None
+            for k in pricing.TARIFF_FIELDS[:4]
+        },
         "groups": list(model.allowed_groups.values_list("pk", flat=True)),
         "check_version": connection_signature(model.connection)
         if model.connection_id
@@ -202,6 +207,16 @@ class ModelInput(serializers.Serializer):
     )
     reasoning_policy = serializers.ChoiceField(choices=POLICIES, required=False)
     auto_thinking = serializers.BooleanField(required=False)
+    pricing_currency = serializers.ChoiceField(choices=["IRT", "USD"], required=False)
+    input_price_per_million_usd = serializers.DecimalField(
+        max_digits=18, decimal_places=8, min_value=0, required=False
+    )
+    output_price_per_million_usd = serializers.DecimalField(
+        max_digits=18, decimal_places=8, min_value=0, required=False
+    )
+    markup_percent = serializers.DecimalField(
+        max_digits=7, decimal_places=3, min_value=0, max_value=1000, required=False
+    )
     input_price_per_million_rial = serializers.IntegerField(
         min_value=0, max_value=10**12, allow_null=True, required=False
     )
@@ -267,7 +282,9 @@ class ModelInput(serializers.Serializer):
 
 
 def publishable(model):
-    if model.enabled and not ready(runtime_model(model)):
+    if pricing.PriceBook().quote(model).status == "overflow":
+        raise ValidationError("تعرفه تبدیل‌شده بیش از سقف مجاز است.")
+    if model.enabled and not ready(runtime_model(model), configured=True):
         raise ValidationError(
             "انتشار به اتصال فعال، مدل گفتگویی قابل استفاده و هر دو تعرفه نیاز دارد."
         )
@@ -298,10 +315,25 @@ def change_model(user, conn, body):
     )
     if mid and model.model_id != data["model_id"]:
         raise ValidationError("شناسهٔ مسیر موجود قابل تغییر نیست. مدل دیگری اضافه کنید.")
+    currency = data.get("pricing_currency", model.pricing_currency)
+    usd = pricing.TARIFF_FIELDS[2:4]
+    fixed = pricing.TARIFF_FIELDS[4:]
+    if currency == "USD":
+        if any(k in data for k in fixed):
+            raise ValidationError("برای تعرفه شناور فقط قیمت دلاری وارد کنید.")
+        data.update(dict.fromkeys(fixed))
+    else:
+        if any(k in data for k in (*usd, "markup_percent")):
+            raise ValidationError("برای تعرفه ثابت فقط قیمت تومانی وارد کنید.")
+        data.update(dict.fromkeys(usd), markup_percent=0)
+    if model.pricing_currency != currency and any(
+        data.get(k) is None for k in (usd if currency == "USD" else fixed)
+    ):
+        raise ValidationError("هر دو قیمت حالت جدید را وارد کنید.")
     changes = ["ویرایش مدل" if mid else "ایجاد مدل"]
     if any(
         key in data and data[key] != getattr(model, key)
-        for key in ("input_price_per_million_rial", "output_price_per_million_rial")
+        for key in pricing.TARIFF_FIELDS
     ):
         changes.append("تغییر تعرفه")
     if model.enabled != data["enabled"]:
@@ -366,10 +398,7 @@ class ProviderAdmin(APIView):
             if params.get("status") in ("enabled", "disabled"):
                 rows = rows.filter(enabled=params["status"] == "enabled")
             if params.get("status") == "unpriced":
-                rows = rows.filter(
-                    Q(input_price_per_million_rial=None)
-                    | Q(output_price_per_million_rial=None)
-                )
+                rows = rows.filter(pk__in=pricing.unavailable_ids(rows))
             if params.get("status") == "missing":
                 rows = rows.filter(missing_since__isnull=False)
             if flag := params.get("flag"):

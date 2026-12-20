@@ -121,7 +121,11 @@ class Models(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
         if request.query_params.get("catalog") == "1":
-            response.data = [row for row in response.data if row["available"]]
+            response.data = [
+                row
+                for row in response.data
+                if row["available"] or row.get("pricing_blocked")
+            ]
         return response
 
     def get_queryset(self):

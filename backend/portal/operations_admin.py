@@ -1,5 +1,7 @@
 """Operational read models and explicitly editable runtime settings."""
 
+from decimal import Decimal
+
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -10,6 +12,7 @@ from rest_framework import serializers
 from . import billing
 from .admin_common import ManagementView, Confirmed, checked, audit, page
 from .billing_reports import metrics, number_param
+from .pricing import ADMIN_FIELDS
 from .models import (
     BillingPolicy,
     Conversation,
@@ -143,5 +146,10 @@ class Posting(ManagementView):
             "cached_input_tokens",
             "total_tokens",
             "unsplit_tokens",
+            *ADMIN_FIELDS,
         ]
-        return get_object_or_404(CreditTransaction.objects.values(*fields), pk=pk)
+        row = get_object_or_404(CreditTransaction.objects.values(*fields), pk=pk)
+        return {
+            k: str(v) if k in ADMIN_FIELDS and isinstance(v, Decimal) else v
+            for k, v in row.items()
+        }

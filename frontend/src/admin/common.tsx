@@ -29,6 +29,7 @@ export const AdminContext = createContext<{
 export const stamp = (date?: string | null) =>
   date
     ? new Date(date).toLocaleString("fa-IR", {
+        timeZone: "Asia/Tehran",
         dateStyle: "short",
         timeStyle: "short",
       })
@@ -40,29 +41,33 @@ export function params(values: Record<string, string | number>) {
       .map(([k, v]) => [k, String(v)]),
   ).toString();
 }
-export function useResource<T>(path: string, delay = 0) {
+export function useResource<T>(path: string, delay = 0, pollMs = 0) {
   const [tick, refresh] = useState(0);
   const key = path + "#" + tick;
   const [state, set] = useState<{ key: string; data?: T; error?: string }>();
   useEffect(() => {
     if (!path) return;
     const c = new AbortController();
-    const timer = setTimeout(
-      () =>
-        api<T>("admin/" + path, "GET", undefined, c.signal)
-          .then((data) => {
-            if (!c.signal.aborted) set({ key, data });
-          })
-          .catch((e) => {
-            if (!c.signal.aborted) set({ key, error: e.message });
-          }),
-      delay,
-    );
+    const load = () =>
+      api<T>("admin/" + path, "GET", undefined, c.signal)
+        .then((data) => {
+          if (!c.signal.aborted) set({ key, data });
+        })
+        .catch((e) => {
+          if (!c.signal.aborted) set({ key, error: e.message });
+        });
+    const timer = setTimeout(load, delay);
+    const interval = pollMs
+      ? setInterval(() => {
+          if (!document.hidden) void load();
+        }, pollMs)
+      : undefined;
     return () => {
       c.abort();
       clearTimeout(timer);
+      clearInterval(interval);
     };
-  }, [path, key, delay]);
+  }, [path, key, delay, pollMs]);
   const current = state?.key === key ? state : undefined;
   return {
     data: current?.data,

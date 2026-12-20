@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum, Q, Count
 
-from portal import billing
+from portal import billing, pricing
 from portal.models import Account, CreditTransaction, LanguageModel, Message, ModelUsage
 
 
@@ -19,7 +19,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         missing = LanguageModel.objects.filter(
-            Q(input_price_per_million_rial=None) | Q(output_price_per_million_rial=None)
+            pk__in=pricing.unavailable_ids(LanguageModel.objects.all())
         )
         for pk, name in missing.values_list("pk", "name").iterator():
             self.stdout.write(f"Unpriced model {pk}: {name}")

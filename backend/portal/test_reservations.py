@@ -93,6 +93,9 @@ class ReservationTests(TransactionTestCase):
 
     @skipUnlessDBFeature("has_select_for_update")
     def test_different_chats_cannot_claim_same_credit(self):
+        self.assert_single_reservation()
+
+    def assert_single_reservation(self):
         change_credit(self.user.pk, "set", 200, "race", "test")
         barrier = Barrier(2)
 
@@ -110,6 +113,29 @@ class ReservationTests(TransactionTestCase):
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertCountEqual(pool.map(worker, self.chats), ["reserved", "quota"])
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_parallel_usd_admissions_share_existing_credit_lock(self):
+        from .exchange_rate import update_policy
+
+        actor = get_user_model().objects.create_superuser("operator")
+        update_policy(
+            actor,
+            "manual",
+            dict(
+                toman=100000,
+                reason="test",
+                valid_until=timezone.now() + timedelta(minutes=5),
+            ),
+        )
+        LanguageModel.objects.filter(pk=self.model.pk).update(
+            pricing_currency="USD",
+            input_price_per_million_rial=None,
+            output_price_per_million_rial=None,
+            input_price_per_million_usd=1,
+            output_price_per_million_usd=1,
+        )
+        self.assert_single_reservation()
 
     @skipUnlessDBFeature("has_select_for_update")
     def test_parallel_adaptive_jobs_cannot_reuse_the_same_balance(self):

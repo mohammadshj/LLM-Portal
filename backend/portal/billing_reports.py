@@ -26,9 +26,25 @@ from rest_framework.response import Response
 
 from .models import CreditTransaction, Account, LanguageModel
 from .permissions import IsPortalAdmin
+from .pricing import ADMIN_FIELDS, PriceBook
 from .billing import balance, toman
 
 LABELS = {
+    "pricing_currency_snapshot": "نوع تعرفه",
+    "model_name_snapshot": "نام مدل در زمان پذیرش",
+    "input_price_usd_snapshot": "ورودی دلار در میلیون",
+    "output_price_usd_snapshot": "خروجی دلار در میلیون",
+    "markup_percent_snapshot": "درصد افزوده",
+    "exchange_rate_id": "شناسه نرخ",
+    "exchange_rate_snapshot_rial": "نرخ دلار (تومان)",
+    "exchange_rate_source_snapshot": "منبع نرخ",
+    "exchange_rate_timestamp_snapshot": "زمان بازار",
+    "raw_cost_usd": "برآورد خام سرویس (دلار)",
+    "raw_cost_rial": "برآورد خام سرویس (تومان)",
+    "calculated_rial": "محاسبه شده (تومان)",
+    "uncovered_rial": "اختلاف (تومان)",
+    "input_tokens": "توکن ورودی",
+    "output_tokens": "توکن خروجی",
     "user_id": "شناسه کاربر",
     "user__username": "کاربر",
     "model_id": "شناسه مدل",
@@ -255,6 +271,16 @@ def report(request, view, admin):
                 "request_id",
                 "reply_id",
             ]
+        if admin and params.get("export") == "csv":
+            fields.extend(
+                [
+                    *ADMIN_FIELDS,
+                    "input_tokens",
+                    "output_tokens",
+                    "calculated_rial",
+                    "uncovered_rial",
+                ]
+            )
         order = params.get("sort", "-created_at")
         if order.removeprefix("-") not in {"created_at", "amount_rial", "kind", "id"}:
             raise ValidationError("ترتیب گزارش معتبر نیست.")
@@ -416,15 +442,25 @@ def admin_report(request, view):
             ),
         )
     )
-    summary["unpriced"] = LanguageModel.objects.filter(
-        Q(input_price_per_million_rial__isnull=True)
-        | Q(output_price_per_million_rial__isnull=True)
-    ).count()
-    summary["highest_prices"] = list(
-        LanguageModel.objects.exclude(output_price_per_million_rial=None)
-        .order_by("-output_price_per_million_rial", "pk")
-        .values("id", "name", "output_price_per_million_rial")[:5]
-    )
+    book = PriceBook()
+    ranking = []
+    missing = 0
+    for m in LanguageModel.objects.all().iterator(chunk_size=500):
+        quote = book.quote(m)
+        if quote.status != "ok":
+            missing += 1
+        else:
+            ranking.append(
+                {
+                    "id": m.pk,
+                    "name": m.name,
+                    "output_price_per_million_rial": quote.outgoing,
+                }
+            )
+    summary["unpriced"] = missing
+    summary["highest_prices"] = sorted(
+        ranking, key=lambda r: (-r["output_price_per_million_rial"], r["id"])
+    )[:5]
     uid = number_param(request.query_params, "user")
     if uid:
         selected = accounts.filter(user_id=uid).first()

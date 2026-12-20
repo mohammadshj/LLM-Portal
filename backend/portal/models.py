@@ -150,6 +150,35 @@ class ModelConnection(models.Model):
 
 
 class LanguageModel(models.Model):
+    pricing_currency = models.CharField(
+        "نوع قیمت‌گذاری",
+        choices=[("IRT", "تعرفه ثابت تومانی"), ("USD", "تعرفه شناور دلاری")],
+        max_length=3,
+        default="IRT",
+    )
+    input_price_per_million_usd = models.DecimalField(
+        "ورودی دلاری هر میلیون",
+        max_digits=18,
+        decimal_places=8,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    output_price_per_million_usd = models.DecimalField(
+        "خروجی دلاری هر میلیون",
+        max_digits=18,
+        decimal_places=8,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    markup_percent = models.DecimalField(
+        "درصد افزوده فروش",
+        max_digits=7,
+        decimal_places=3,
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(1000)],
+    )
     allowed_groups = models.ManyToManyField(
         "auth.Group",
         related_name="portal_models",
@@ -263,6 +292,15 @@ class LanguageModel(models.Model):
 
     def clean(self):
         super().clean()
+        if self.pricing_currency == "USD" and (
+            None
+            in (self.input_price_per_million_usd, self.output_price_per_million_usd)
+            or self.input_price_per_million_rial is not None
+            or self.output_price_per_million_rial is not None
+        ):
+            raise ValidationError(
+                "هر دو تعرفه دلاری لازم‌اند و تعرفه ثابت باید خالی باشد."
+            )
         if bool(self.canonical_provider) != bool(self.canonical_model):
             raise ValidationError("ارائه‌دهنده و شناسهٔ مرجع را با هم تعیین کنید.")
         if self.connection_id:
@@ -326,7 +364,115 @@ class Conversation(models.Model):
         ordering = ["-created_at"]
 
 
-class Message(models.Model):
+class ExchangeRate(models.Model):
+    base_currency = models.CharField(max_length=3, default="USD")
+    quote_currency = models.CharField(max_length=3, default="IRR")
+    rate_rial_per_usd = models.DecimalField(max_digits=18, decimal_places=5)
+    source = models.CharField(max_length=64)
+    source_symbol = models.CharField(max_length=24, default="USD_IRR_FREE")
+    source_timestamp = models.DateTimeField()
+    source_checked_at = models.DateTimeField(null=True)
+    source_published_at = models.DateTimeField(null=True, unique=True)
+    fetched_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_manual = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True
+    )
+    reason = models.CharField(max_length=240, blank=True)
+    valid_until = models.DateTimeField(null=True)
+    requires_review = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rate_rial_per_usd__gt=0), name="positive_usd_quote"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        is_manual=True,
+                        valid_until__isnull=False,
+                        created_by__isnull=False,
+                        source_published_at__isnull=True,
+                    )
+                    | models.Q(
+                        is_manual=False,
+                        source_published_at__isnull=False,
+                        source_checked_at__isnull=False,
+                    )
+                ),
+                name="valid_quote_origin",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("نرخ ثبت‌شده قابل تغییر نیست.")
+        kwargs["force_insert"] = True
+        return super().save(*args, **kwargs)
+
+
+class RateApproval(models.Model):
+    rate = models.OneToOneField(ExchangeRate, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ExchangeState(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    automatic = models.ForeignKey(
+        ExchangeRate, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    manual = models.ForeignKey(
+        ExchangeRate, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    pending = models.ForeignKey(
+        ExchangeRate, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    previous = models.ForeignKey(
+        ExchangeRate, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    preferences = models.JSONField(default=dict)
+    last_attempt = models.DateTimeField(null=True)
+    last_success = models.DateTimeField(null=True)
+    last_error = models.CharField(max_length=240, blank=True)
+    errors = models.JSONField(default=list)
+    lease = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="one_exchange_state")
+        ]
+
+
+class PriceSnapshot(models.Model):
+    pricing_currency_snapshot = models.CharField(max_length=3, null=True)
+    model_name_snapshot = models.CharField(max_length=100, null=True)
+    input_price_usd_snapshot = models.DecimalField(
+        max_digits=18, decimal_places=8, null=True
+    )
+    output_price_usd_snapshot = models.DecimalField(
+        max_digits=18, decimal_places=8, null=True
+    )
+    markup_percent_snapshot = models.DecimalField(
+        max_digits=7, decimal_places=3, null=True
+    )
+    exchange_rate = models.ForeignKey(
+        ExchangeRate, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    exchange_rate_snapshot_rial = models.DecimalField(
+        max_digits=18, decimal_places=5, null=True
+    )
+    exchange_rate_source_snapshot = models.CharField(max_length=64, null=True)
+    exchange_rate_timestamp_snapshot = models.DateTimeField(null=True)
+
+    class Meta:
+        abstract = True
+
+
+class Message(PriceSnapshot):
     feedback = models.CharField(
         max_length=4, blank=True, choices=[("up", "مفید"), ("down", "نامفید")]
     )
@@ -481,7 +627,7 @@ class PostingQuerySet(models.QuerySet):
         raise ValidationError("حذف تراکنش مالی مجاز نیست.")
 
 
-class CreditTransaction(models.Model):
+class CreditTransaction(PriceSnapshot):
     """Immutable posting and durable, content-free usage fact for a single model reply."""
 
     objects = PostingQuerySet.as_manager()
@@ -524,6 +670,8 @@ class CreditTransaction(models.Model):
     reply_id = models.PositiveBigIntegerField(null=True, unique=True)
     status = models.CharField(max_length=12, blank=True)
     source = models.CharField(max_length=16, blank=True)
+    raw_cost_usd = models.DecimalField(max_digits=38, decimal_places=14, null=True)
+    raw_cost_rial = models.PositiveBigIntegerField(null=True)
     input_price = models.PositiveBigIntegerField(null=True)
     output_price = models.PositiveBigIntegerField(null=True)
     reserved_rial = models.PositiveBigIntegerField(default=0)

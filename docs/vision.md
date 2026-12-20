@@ -53,12 +53,12 @@
 
 ```sh
 docker compose config --quiet
-docker compose build backend cleanup web
+docker compose build backend cleanup exchange-rate-worker web
 docker compose up -d db
 docker compose run --rm backend python manage.py migrate --noinput
 docker compose run --rm backend python manage.py check
 docker compose run --rm backend python manage.py collectstatic --noinput
-docker compose up -d backend cleanup web
+docker compose up -d backend cleanup exchange-rate-worker web
 curl --fail http://127.0.0.1:8080/api/health/
 ```
 

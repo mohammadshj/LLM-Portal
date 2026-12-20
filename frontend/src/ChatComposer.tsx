@@ -26,7 +26,7 @@ import {
   matches,
 } from "./ModelCatalog";
 import { available, type Mode } from "./preferences";
-import { money, priced } from "./credit";
+import { rateLabel } from "./tariff";
 import { ReasoningControls } from "./ReasoningControls";
 import { ready } from "./reasoning";
 import type { Model, ReasoningSettings } from "./types";
@@ -55,7 +55,7 @@ function ModelSelector({
   const [flag, setFlag] = useState("");
   const [limit, setLimit] = useState(60);
   const matching = models.filter(
-    (m) => available(m) && matches(m, query, flag),
+    (m) => (available(m) || m.pricing_blocked) && matches(m, query, flag),
   );
   const groups = new Map<string, Model[]>();
   for (const m of matching.slice(0, limit)) {
@@ -119,12 +119,6 @@ function ModelSelector({
               </h3>
               {rows.map((m) => {
                 const checked = selected.includes(m.id);
-                const rate = priced(m)
-                  ? "تعرفهٔ یک میلیون توکن · ورودی " +
-                    money(m.input_price_per_million_rial!) +
-                    "، خروجی " +
-                    money(m.output_price_per_million_rial!)
-                  : "تعرفه تعیین نشده";
                 return (
                   <div
                     className="model-option"
@@ -158,6 +152,7 @@ function ModelSelector({
                         <bdi>{m.name}</bdi>
                         <small>
                           <bdi>{m.provider_name}</bdi>
+                          {m.pricing_currency === "USD" && " · " + rateLabel(m)}
                         </small>
                       </span>
                     </label>
@@ -170,9 +165,6 @@ function ModelSelector({
                         <Info />
                       </summary>
                       <ModelDetails model={m} />
-                      <small>
-                        {m.provider_group} · {rate}
-                      </small>
                     </details>
                   </div>
                 );
@@ -491,11 +483,13 @@ export function ChatComposer(
               ? "پاسخ در حال دریافت است. می‌توانید گفتگوی دیگری را باز کنید."
               : !reasoningReady
                 ? "تنظیمات استدلال مدل انتخابی را بررسی کنید."
-                : !selected.length && models.length
-                  ? "برای ارسال، یک مدل انتخاب کنید."
-                  : props.mode === "compare" && selected.length < 2
-                    ? "برای مقایسه دست‌کم دو مدل انتخاب کنید."
-                    : ""}
+                : !selected.length && models.some((m) => m.pricing_blocked)
+                  ? "تعرفه شناور در دسترس نیست. مدل دیگری انتخاب کنید یا بعداً دوباره تلاش کنید."
+                  : !selected.length && models.length
+                    ? "برای ارسال، یک مدل انتخاب کنید."
+                    : props.mode === "compare" && selected.length < 2
+                      ? "برای مقایسه دست‌کم دو مدل انتخاب کنید."
+                      : ""}
         <span>
           {prompt.length > 10000
             ? number(prompt.length) + " / ۱۲٬۰۰۰"

@@ -64,6 +64,8 @@ type Transaction = {
 };
 const entities: Record<string, string> = {
   user: "کاربر",
+  exchangerate: "نرخ ارز",
+  exchangestate: "سیاست نرخ ارز",
   account: "حساب",
   group: "گروه",
   languagemodel: "مدل",

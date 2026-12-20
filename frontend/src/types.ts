@@ -54,6 +54,11 @@ export type ReasoningProfile = {
   exclusive: (keyof ReasoningSettings)[];
 };
 export type Model = {
+  pricing_currency?: "IRT" | "USD";
+  pricing_status?: string;
+  pricing_available?: boolean;
+  pricing_blocked?: boolean;
+  exchange_rate_updated_at?: string | null;
   accepts_images?: boolean;
   provider_name?: string;
   model_id?: string;

@@ -2,10 +2,21 @@ import { useState } from "react";
 import { Dialog } from "../ui";
 import { Funds } from "./People";
 import { Feedback, stamp, useResource } from "./common";
+import { tehran } from "../tariff";
 import { money } from "../credit";
 const labels: Record<string, string> = {
   user__username: "کاربر",
   model__name: "مدل",
+  model_name_snapshot: "نام مدل هنگام پذیرش",
+  pricing_currency_snapshot: "واحد تعرفه",
+  input_price_usd_snapshot: "ورودی دلار در میلیون",
+  output_price_usd_snapshot: "خروجی دلار در میلیون",
+  markup_percent_snapshot: "درصد افزوده",
+  exchange_rate_snapshot_rial: "نرخ دلار هنگام ارسال",
+  exchange_rate_source_snapshot: "منبع نرخ",
+  exchange_rate_timestamp_snapshot: "زمان نرخ به وقت تهران",
+  raw_cost_usd: "برآورد خام سرویس (دلار)",
+  raw_cost_rial: "برآورد خام سرویس (تومان)",
   model__connection__name: "اتصال",
   created_by__username: "عامل",
   created_at: "زمان",
@@ -58,15 +69,23 @@ export default function Posting({
               <div className="adm-line" key={k}>
                 <small>{label}</small>
                 <bdi>
-                  {k === "created_at"
-                    ? stamp(String(v))
-                    : k.endsWith("_rial") || k.endsWith("_price")
-                      ? money(Number(v))
-                      : v}
+                  {k === "exchange_rate_timestamp_snapshot"
+                    ? tehran(String(v))
+                    : k === "created_at"
+                      ? stamp(String(v))
+                      : k.endsWith("_rial") || k.endsWith("_price")
+                        ? money(Number(v))
+                        : v}
                 </bdi>
               </div>
             ) : null;
           })}
+          {data.raw_cost_usd != null && (
+            <small>
+              هزینه خام برآوردی بر اساس تعرفه و مصرف ثبت‌شده است و ممکن است با
+              صورتحساب سرویس تفاوت داشته باشد.
+            </small>
+          )}
           {data.kind === "usage" && Number(data.amount_rial) < 0 && (
             <button onClick={() => set(true)}>بازپرداخت مصرف</button>
           )}

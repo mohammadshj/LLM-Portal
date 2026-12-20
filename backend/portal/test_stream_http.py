@@ -209,6 +209,63 @@ class StreamHTTPTests(TransactionTestCase):
         )
         self.assertEqual((await Account.objects.aget(user=self.user)).tokens_used, 11)
 
+    async def test_dollar_snapshot_survives_rate_change_after_first_delta(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from . import billing, exchange_rate
+        from .models import CreditTransaction
+
+        model = self.models[0]
+        actor = await get_user_model().objects.acreate_superuser("operator")
+
+        def set_price(rate, markup):
+            exchange_rate.update_policy(
+                actor,
+                "manual",
+                dict(
+                    toman=rate,
+                    valid_until=timezone.now() + timedelta(hours=1),
+                    reason="test",
+                ),
+            )
+            LanguageModel.objects.filter(pk=model.pk).update(
+                pricing_currency="USD",
+                input_price_per_million_rial=None,
+                output_price_per_million_rial=None,
+                input_price_per_million_usd=2,
+                output_price_per_million_usd=8,
+                markup_percent=markup,
+            )
+
+        await sync_to_async(set_price)(150000, 0)
+        await sync_to_async(billing.change_credit)(
+            self.user.pk, "grant", 1000000, "first", "test"
+        )
+        gate = asyncio.Event()
+
+        async def provider(*args):
+            yield ProviderEvent(kind="delta", text="first")
+            await gate.wait()
+            yield ProviderEvent(kind="usage", input_tokens=10, output_tokens=10)
+            yield ProviderEvent(kind="done")
+
+        chat = self.chats[0]
+        with patch("portal.streaming.stream_complete", provider):
+            async with self.open_stream(chat, self.payload(chat)) as stream:
+                await stream.until("delta")
+                await sync_to_async(set_price)(155000, 10)
+                gate.set()
+                await stream.until("done")
+        tx = await CreditTransaction.objects.aget(kind="usage")
+        self.assertEqual(
+            (
+                tx.exchange_rate_snapshot_rial,
+                tx.markup_percent_snapshot,
+                tx.amount_rial,
+            ),
+            (1500000, 0, -150),
+        )
+
     async def test_three_active_chats_stop_one_idle_provider(self):
         gates = {chat.title: asyncio.Event() for chat in self.chats}
         closed = {chat.title: asyncio.Event() for chat in self.chats}

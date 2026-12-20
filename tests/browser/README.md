@@ -57,3 +57,15 @@ node tests/browser/vision.cjs
 ```
 
 The runner creates a temporary account, grants, models and a loopback Chat Completions server. It checks invalid files, multiple attachments, removal, drag and drop, paste, model compatibility, narrow screens, image-only streaming, follow-up context, the gallery, history and editing. All images are synthetic. Set `PORTAL_SCREENSHOTS` to an existing directory to save screenshots.
+
+## Floating USD tariffs
+
+Use the local ASGI and Vite setup above with a freshly migrated disposable PostgreSQL database. Run `python backend/manage.py seed_demo` and create an active staff superuser. Leave the exchange rate worker stopped and automatic history empty. The test changes a demo model tariff and creates manual rate and audit records. Discard the database after testing. Set `PROVIDER_TEST_ADMIN` and `PROVIDER_TEST_PASSWORD` to the disposable administrator credentials.
+
+```sh
+export NODE_PATH=/tmp/portal-browser/node_modules CHROMIUM_BIN=/usr/bin/chromium
+export PORTAL_TEST_LOCAL=1 PORTAL_TEST_URL=http://127.0.0.1:5173
+node tests/browser/exchange.cjs
+```
+
+This checks manual pricing, mobile layout, conversion preview and markup, model editing and the model picker when reverting to automatic pricing without a valid quote. No external feed is needed.

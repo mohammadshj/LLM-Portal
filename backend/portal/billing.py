@@ -193,6 +193,7 @@ def settle(account, turn, reply, counts, source, accounted):
         return
     incoming, outgoing = counts.incoming, counts.outgoing
     unsplit = accounted - (incoming or 0) - (outgoing or 0)
+    effective_in = effective_out = None
     calculated = None
     if source != "unknown":
         # Bill unclassified tokens at the lower rate. A known reasoning subset is output.
@@ -217,7 +218,10 @@ def settle(account, turn, reply, counts, source, accounted):
     reply.cost_rial = charge if calculated is not None else None
     reply.billing_status = "settled" if calculated is not None else "review"
     reply.billing_source = source
+    from .pricing import posting_snapshot
+
     return CreditTransaction.objects.create(
+        **posting_snapshot(reply, effective_in, effective_out),
         user_id=account.user_id,
         model_id=reply.model_id,
         kind="usage",

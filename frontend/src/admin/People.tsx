@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { useContext, useState, type FormEvent } from "react";
 import {
   Plus,
@@ -115,7 +116,7 @@ export function Funds({
         </p>
         <label>
           نوع عملیات
-          <select
+          <Select
             value={op}
             onChange={(e) => choose(e.target.value as keyof typeof actions)}
           >
@@ -126,7 +127,7 @@ export function Funds({
                   {v}
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
         <label>
           مبلغ هر حساب (تومان)
@@ -181,7 +182,7 @@ function Bulk({
     <Dialog title="دسترسی مدل‌های کاربران" onClose={close}>
       <div className="adm-form">
         <bdi>{accounts.map((u) => u.username).join("، ")}</bdi>
-        <select
+        <Select
           aria-label="روش تغییر"
           value={operation}
           onChange={(e) => choose(e.target.value)}
@@ -189,7 +190,7 @@ function Bulk({
           <option value="add">افزودن به دسترسی مستقیم</option>
           <option value="remove">حذف از دسترسی مستقیم</option>
           <option value="set">جایگزینی کامل دسترسی مستقیم</option>
-        </select>
+        </Select>
         <Choices title="مدل‌ها" kind="models" values={models} change={set} />
         <small>دسترسی‌های گروهی تغییری نمی‌کنند.</small>
         <button
@@ -339,7 +340,7 @@ function UserForm({ initial, done }: { initial?: MemberDetails } & Saved) {
           </label>
           <label>
             نقش
-            <select
+            <Select
               name="role"
               disabled={initial?.self}
               defaultValue={initial?.role ?? "user"}
@@ -349,7 +350,7 @@ function UserForm({ initial, done }: { initial?: MemberDetails } & Saved) {
                   {title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             <input
@@ -744,7 +745,7 @@ function UsersList({ finance }: { finance: boolean }) {
           value={filters.q || ""}
           change={(v) => change("q", v)}
         />
-        <select
+        <Select
           aria-label="وضعیت حساب"
           onChange={(e) => change("status", e.target.value)}
         >
@@ -753,8 +754,8 @@ function UsersList({ finance }: { finance: boolean }) {
           <option value="inactive">غیرفعال</option>
           <option value="empty">بدون اعتبار آزاد</option>
           <option value="low">اعتبار آزاد تا ۱۰ درصد</option>
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="نقش کاربر"
           onChange={(e) => change("role", e.target.value)}
         >
@@ -764,8 +765,8 @@ function UsersList({ finance }: { finance: boolean }) {
               {v}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="ترتیب کاربران"
           onChange={(e) => change("sort", e.target.value)}
         >
@@ -774,7 +775,7 @@ function UsersList({ finance }: { finance: boolean }) {
           <option value="login">آخرین ورود</option>
           <option value="balance">بیشترین اعتبار کل</option>
           <option value="usage">بیشترین مصرف</option>
-        </select>
+        </Select>
         <input
           type="number"
           min={1}

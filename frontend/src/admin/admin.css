@@ -160,8 +160,8 @@
   border: 1px solid var(--line);
   min-width: 0;
 }
-.adm-tools select,
-.adm-line select {
+.adm-tools .select-field,
+.adm-line .select-field {
   min-width: 0;
   max-width: 100%;
   font-size: 13px;
@@ -434,8 +434,11 @@
   font-size: 14px;
   min-width: 0;
 }
-.adm-form input:not([type="checkbox"]),
-.adm-form select {
+.adm-form .select-field {
+  width: 100%;
+  --select-border: var(--control-border);
+}
+.adm-form input:not([type="checkbox"]) {
   min-width: 0;
   width: 100%;
   padding: 8px 10px;
@@ -610,7 +613,7 @@
   .adm-tools .search {
     flex-basis: 100%;
   }
-  .adm-tools select {
+  .adm-tools .select-field {
     flex: auto;
   }
   .adm-recent {
@@ -649,7 +652,7 @@
 }
 .adm-side nav a,
 .adm-header button,
-.adm-tools :is(button, input, select),
+.adm-tools :is(button, input),
 .adm-tools .search {
   border-radius: var(--radius);
 }

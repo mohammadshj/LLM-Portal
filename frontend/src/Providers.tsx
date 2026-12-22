@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { useCommit } from "./admin/common";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -546,7 +547,7 @@ function Settings({
             )}
             <label>
               نوع API
-              <select
+              <Select
                 value={config.discovery_type}
                 onChange={(e) => update({ discovery_type: e.target.value })}
               >
@@ -555,18 +556,18 @@ function Settings({
                     {v}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               احراز هویت
-              <select
+              <Select
                 value={config.auth_method}
                 onChange={(e) => update({ auth_method: e.target.value })}
               >
                 {Object.keys(registry.auth).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             {config.auth_method === "custom" && (
               <label>
@@ -837,7 +838,7 @@ function InventoryList({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <select
+          <Select
             aria-label="سازنده"
             value={org}
             onChange={(e) => setOrg(e.target.value)}
@@ -846,8 +847,8 @@ function InventoryList({
             {[...new Set(rows.map(organization))].sort().map((v) => (
               <option key={v}>{v}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="نوع مدل"
             value={type}
             onChange={(e) => setType(e.target.value)}
@@ -858,8 +859,8 @@ function InventoryList({
                 {labels[k] || k}
               </option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="وضعیت"
             value={state}
             onChange={(e) => setState(e.target.value)}
@@ -871,7 +872,7 @@ function InventoryList({
             <option value="deprecated">منسوخ</option>
             <option value="manual">اصلاح دستی</option>
             <option value="missing">غایب</option>
-          </select>
+          </Select>
           <button onClick={() => setReverse(!reverse)} aria-label="ترتیب نام">
             {reverse ? "Z–A" : "A–Z"}
           </button>

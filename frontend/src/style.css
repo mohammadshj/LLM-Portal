@@ -929,7 +929,7 @@ dialog::backdrop {
   flex-wrap: wrap;
   margin: 9px 0;
 }
-.setting select {
+.setting .select-field {
   margin-inline-start: auto;
 }
 .danger {
@@ -1266,8 +1266,9 @@ dialog::backdrop {
   display: grid;
   gap: 0.3rem;
   font-size: 0.9rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
-.billing-report select,
 .billing-report input {
   color: inherit;
   background: var(--surface);
@@ -1643,17 +1644,12 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 13px;
 }
-.theme-setting select {
-  width: auto;
-  background: var(--surface);
-  padding: 5px 8px;
-}
 .login-toolbar {
   margin: 0 0 12px;
   justify-content: flex-end;
   display: flex;
 }
-.login-toolbar .theme-setting > span {
+.login-toolbar .theme-setting > span:first-of-type {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -1675,10 +1671,12 @@ dialog::backdrop {
   }
 }
 
+.setting .select-field,
+.billing-filters .select-field {
+  --select-border: var(--control-border);
+}
 .login-card input,
-.setting select,
-.billing-filters input,
-.billing-filters select {
+.billing-filters input {
   border-color: var(--control-border);
 }
 .password-field input {

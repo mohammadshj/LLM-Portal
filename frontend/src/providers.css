@@ -44,9 +44,11 @@
   height: 17px;
   flex: none;
 }
-.providers button,
-.providers select,
-.model-editor select {
+.providers .select-field,
+.model-editor .select-field {
+  font-size: 13px;
+}
+.providers button {
   padding: 6px 11px;
   font-size: 13px;
 }
@@ -136,7 +138,6 @@
   height: 27px;
 }
 .provider-body input:not([type="checkbox"], .search input),
-.field-grid select,
 .model-editor input:not([type="checkbox"]) {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -145,6 +146,10 @@
   width: 100%;
   min-width: 0;
   display: block;
+  font-size: 14px;
+}
+.field-grid .select-field {
+  width: 100%;
   font-size: 14px;
 }
 .provider-body input[dir="ltr"] {
@@ -266,8 +271,7 @@
 .inventory-tools > .cap-filters {
   width: 100%;
 }
-.providers .cap-filters button,
-.providers .cap-filters select {
+.providers .cap-filters button {
   padding: 4px 10px;
   font-size: 12px;
 }
@@ -401,9 +405,6 @@
     flex-basis: calc(100% - 90px);
   }
   .inventory-row .cap-icons {
-    max-width: 100%;
-  }
-  .provider-body select {
     max-width: 100%;
   }
   .providers button {

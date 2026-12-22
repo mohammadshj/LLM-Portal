@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { TariffEditor } from "./TariffEditor";
 import { tariffFields } from "./tariff";
 import { Choices, useCommit } from "./admin/common";
@@ -200,14 +201,14 @@ export default function ModelEditor({
   const choice = (name: string, title: string, v: unknown) => (
     <label key={name}>
       {title}
-      <select
+      <Select
         name={name}
         defaultValue={v === true ? "yes" : v === false ? "no" : ""}
       >
         <option value="">خودکار</option>
         <option value="yes">بله</option>
         <option value="no">خیر</option>
-      </select>
+      </Select>
     </label>
   );
   return (
@@ -301,7 +302,7 @@ export default function ModelEditor({
                 ([k, title]) => (
                   <label key={k}>
                     {title}
-                    <select
+                    <Select
                       name={k}
                       defaultValue={String(model?.metadata[k] || "")}
                     >
@@ -313,7 +314,7 @@ export default function ModelEditor({
                           </option>
                         ),
                       )}
-                    </select>
+                    </Select>
                   </label>
                 ),
               )}
@@ -410,14 +411,14 @@ export default function ModelEditor({
               <div className="field-grid">
                 <label>
                   پارامتر سقف خروجی
-                  <select
+                  <Select
                     dir="ltr"
                     name="output_parameter"
                     defaultValue={model.output_parameter}
                   >
                     <option>max_tokens</option>
                     <option>max_completion_tokens</option>
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   حداقل خروجی تأییدشده
@@ -471,7 +472,7 @@ export default function ModelEditor({
                 <>
                   <label>
                     نمایش و نگهداری استدلال
-                    <select
+                    <Select
                       name="reasoning_policy"
                       defaultValue={model.reasoning_policy}
                     >
@@ -480,7 +481,7 @@ export default function ModelEditor({
                           {title}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     <input
@@ -494,7 +495,7 @@ export default function ModelEditor({
               )}
               <label>
                 قرارداد درخواست
-                <select
+                <Select
                   name="wire"
                   defaultValue={String(model?.reasoning.wire || "")}
                 >
@@ -502,7 +503,7 @@ export default function ModelEditor({
                   {registry.wires.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               {Object.entries({
                 reasoning: "استدلال",

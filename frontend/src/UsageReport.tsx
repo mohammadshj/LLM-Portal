@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "./api";
 import { useResource } from "./admin/common";
@@ -357,7 +358,7 @@ export function UsageReport({
           <label key={k}>
             {k === "connection" && registry.data ? "اتصال" : names[k]}
             {k === "connection" && registry.data ? (
-              <select
+              <Select
                 value={filters[k] ?? ""}
                 onChange={(e) => change(k, e.target.value)}
               >
@@ -367,16 +368,16 @@ export function UsageReport({
                     {item.name} · #{item.id}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : k === "provider" && section ? (
-              <select
+              <Select
                 value={filters[k] ?? ""}
                 onChange={(e) => change(k, e.target.value)}
               >
                 <option value="">همهٔ سرویس‌ها</option>
                 <option value="openai">سازگار با OpenAI</option>
                 <option value="demo">نمایشی</option>
-              </select>
+              </Select>
             ) : (
               <input
                 type={
@@ -407,7 +408,7 @@ export function UsageReport({
           }).map(([k, opts]) => (
             <label key={k}>
               {names[k]}
-              <select
+              <Select
                 value={filters[k] ?? ""}
                 onChange={(e) => change(k, e.target.value)}
               >
@@ -417,13 +418,13 @@ export function UsageReport({
                     {names[o]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ))}
         {view === "trend" && (
           <label>
             دوره
-            <select
+            <Select
               value={interval}
               onChange={(e) => {
                 setInterval(e.target.value);
@@ -433,13 +434,13 @@ export function UsageReport({
               <option value="day">روزانه</option>
               <option value="week">هفتگی</option>
               <option value="month">ماهانه</option>
-            </select>
+            </Select>
           </label>
         )}
         {view === "transactions" && (
           <label>
             نوع تراکنش
-            <select
+            <Select
               value={filters.kind ?? ""}
               onChange={(e) => change("kind", e.target.value)}
             >
@@ -451,12 +452,12 @@ export function UsageReport({
                   </option>
                 ),
               )}
-            </select>
+            </Select>
           </label>
         )}
         <label>
           ترتیب
-          <select
+          <Select
             value={sort}
             onChange={(e) => {
               setSort(e.target.value);
@@ -478,7 +479,7 @@ export function UsageReport({
                 {k.startsWith("-") ? "نزولی" : "صعودی"}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <a href={"/api/" + path + "&export=csv"} download>
           خروجی CSV

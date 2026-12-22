@@ -378,6 +378,7 @@ export function ChatComposer(
             className="picker-button"
             type="button"
             aria-haspopup="dialog"
+            aria-expanded={picker && !processing}
             disabled={processing || props.modelsLoading}
             onClick={() => {
               setImageError("");

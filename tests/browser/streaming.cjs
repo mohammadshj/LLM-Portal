@@ -191,11 +191,13 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
     await page.goto(base + "/chat");
     await page.getByLabel("نام کاربری", { exact: true }).waitFor();
     const themeSelect = page.getByRole("combobox", { name: "حالت نمایش" });
-    await themeSelect.selectOption("dark");
+    await themeSelect.click();
+    await page.getByRole("option", { name: "تیره", exact: true }).click();
     await page.reload();
     await page.locator('html[data-theme="dark"]').waitFor();
-    assert.equal(await themeSelect.inputValue(), "dark");
-    await themeSelect.selectOption("system");
+    assert.equal(await themeSelect.innerText(), "تیره");
+    await themeSelect.click();
+    await page.getByRole("option", { name: "مطابق سیستم" }).click();
     if (process.env.PORTAL_SCREENSHOTS) {
       for (const colorScheme of ["dark", "light"]) {
         await page.emulateMedia({ colorScheme });
@@ -294,7 +296,8 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
             .getByRole("combobox", {
               name: "بودجهٔ استدلال " + user + " failure",
             })
-            .selectOption("256");
+            .click();
+          await page.getByRole("listbox").locator('[data-value="256"]').click();
           continue;
         }
         if (model === "fast") {
@@ -307,9 +310,12 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
         const select = page.getByRole("combobox", {
           name: "شدت استدلال " + user + " " + model,
         });
+        await select.click();
+        const list = page.getByRole("listbox");
         if (model !== "fast")
-          assert.equal(await select.locator('option[value="off"]').count(), 0);
-        await select.selectOption(model === "fast" ? level : "high");
+          assert.equal(await list.locator('[data-value="off"]').count(), 0);
+        const value = model === "fast" ? level : "high";
+        await list.locator(`[data-value="${value}"]`).click();
       }
       await page.getByRole("button", { name: "انجام شد" }).click();
       await page.getByLabel("پیام شما", { exact: true }).fill(title);
@@ -877,13 +883,14 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
     const effort = page.getByRole("combobox", {
       name: "شدت استدلال " + user + " catalog",
     });
+    await effort.click();
     assert.deepEqual(
-      await effort
-        .locator("option")
-        .evaluateAll((nodes) => nodes.map((el) => el.value)),
+      await page.getByRole("listbox")
+        .getByRole("option")
+        .evaluateAll((nodes) => nodes.map((el) => el.dataset.value)),
       ["", "minimal", "medium", "xhigh"],
     );
-    await effort.selectOption("xhigh");
+    await page.getByRole("listbox").locator('[data-value="xhigh"]').click();
     await page.getByRole("button", { name: "انجام شد" }).click();
     await page.getByRole("button", { name: "گفتگو", exact: true }).click();
     await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();

@@ -30,7 +30,12 @@ const path = require("node:path");
     }
     await page.goto(base);
     await visible(".feature-card");
-    assert.equal(await page.locator(".feature-card").count(), 3);
+    assert.deepEqual(
+      await page.locator(".feature-card").evaluateAll((links) =>
+        links.map((link) => link.getAttribute("href")),
+      ),
+      ["/chat", "/medical-models"],
+    );
     assert.equal(
       await page
         .locator(".feature-card")
@@ -97,7 +102,8 @@ const path = require("node:path");
     await page.getByRole("button", { name: "نمایش همه مدل‌ها" }).click();
     assert.equal(await page.locator(".model-card").count(), count);
     await page.getByRole("button", { name: "فیلترهای بیشتر" }).click();
-    await page.getByLabel("تعداد پارامترها").selectOption("70B");
+    await page.getByRole("combobox", { name: "تعداد پارامترها" }).click();
+    await page.getByRole("option", { name: "70B", exact: true }).click();
     await page.getByRole("heading", { name: "Meditron" }).waitFor();
     assert.equal(await page.locator(".model-card").count(), 1);
     await page.goto(base + "/medical-models/pmc-llama");

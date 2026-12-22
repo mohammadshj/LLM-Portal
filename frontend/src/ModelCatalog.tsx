@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { tehran, rateLabel, floatingNote } from "./tariff";
 import { money, priced } from "./credit";
 import { useState } from "react";
@@ -186,7 +187,7 @@ export function CapabilityFilters({
         );
       })}
       {options.length > 5 && (
-        <select
+        <Select
           aria-label="فیلتر قابلیت"
           value={flag}
           onChange={(e) => setFlag(e.target.value)}
@@ -197,7 +198,7 @@ export function CapabilityFilters({
               {labels[k]}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </div>
   );

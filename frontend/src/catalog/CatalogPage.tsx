@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -127,18 +128,18 @@ export function CatalogPage() {
     ].sort((a, b) => a.localeCompare(b, "fa", { numeric: true }));
     if (!choices.length) return null;
     return (
-      <label className="catalog-select" key={key}>
-        <span>{facets[key]}</span>
-        <select
-          value={params.get(key) || ""}
-          onChange={(e) => change(key, e.target.value)}
-        >
-          <option value="">همه</option>
-          {choices.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
+      <Select
+        className="catalog-select"
+        key={key}
+        caption={facets[key]}
+        value={params.get(key) || ""}
+        onChange={(e) => change(key, e.target.value)}
+      >
+        <option value="">همه</option>
+        {choices.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </Select>
     );
   }
   return (
@@ -217,7 +218,7 @@ export function CatalogPage() {
         )}
         <label>
           مرتب‌سازی{" "}
-          <select
+          <Select
             value={params.get("sort") || "name"}
             onChange={(e) => change("sort", e.target.value)}
           >
@@ -225,7 +226,7 @@ export function CatalogPage() {
             <option value="reverse">نام مدل (Z–A)</option>
             <option value="newest">جدیدترین</option>
             <option value="oldest">قدیمی‌ترین</option>
-          </select>
+          </Select>
         </label>
       </div>
       {hits.length ? (

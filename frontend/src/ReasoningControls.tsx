@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import type { Model, ReasoningSettings } from "./types";
 import { selectionFor } from "./reasoning";
 import { number } from "./ui";
@@ -147,7 +148,7 @@ export function ReasoningControls({
         return (
           <label className="setting" key={c.type}>
             {c.type === "budget" ? "بودجهٔ استدلال (توکن)" : "شدت استدلال"}
-            <select
+            <Select
               aria-label={name}
               value={values[c.type] ?? ""}
               onChange={(e) =>
@@ -177,7 +178,7 @@ export function ReasoningControls({
                       : String(o.value))}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         );
       })}

@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { money } from "./credit";
@@ -64,14 +65,14 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
       <h3>تعرفهٔ فروش · برای یک میلیون توکن</h3>
       <label>
         نوع قیمت‌گذاری
-        <select
+        <Select
           name="pricing_currency"
           value={currency}
           onChange={(e) => change(e.target.value as "IRT" | "USD")}
         >
           <option value="IRT">تعرفه ثابت تومانی</option>
           <option value="USD">تعرفه شناور دلاری</option>
-        </select>
+        </Select>
       </label>
       {!dynamic ? (
         <div className="field-grid" key="irt">

@@ -1,3 +1,4 @@
+import { Select } from "./Select";
 import { Monitor, Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -102,14 +103,14 @@ export function ThemeSettings({
     <label className="theme-setting">
       <Monitor />
       <span>حالت نمایش</span>
-      <select
+      <Select
         value={choice}
         onChange={(e) => select(preference(e.target.value))}
       >
         <option value="system">مطابق سیستم</option>
         <option value="light">روشن</option>
         <option value="dark">تیره</option>
-      </select>
+      </Select>
     </label>
   );
 }

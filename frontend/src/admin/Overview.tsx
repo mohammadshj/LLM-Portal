@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { useContext, useState } from "react";
 import {
   Users,
@@ -103,7 +104,7 @@ function Logs({ compact = false }: { compact?: boolean }) {
             change={(v) => change("q", v)}
             label="جست‌وجوی نام مدیر"
           />
-          <select
+          <Select
             aria-label="عملیات"
             onChange={(e) => change("action", e.target.value)}
           >
@@ -116,8 +117,8 @@ function Logs({ compact = false }: { compact?: boolean }) {
                   </option>
                 ),
             )}
-          </select>
-          <select
+          </Select>
+          <Select
             aria-label="موضوع"
             onChange={(e) => change("target", e.target.value)}
           >
@@ -127,7 +128,7 @@ function Logs({ compact = false }: { compact?: boolean }) {
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       {!data ? (
@@ -250,7 +251,7 @@ function Trend() {
     <section className="adm-card">
       <div className="adm-line">
         <h2>روند مصرف</h2>
-        <select
+        <Select
           aria-label="شاخص نمودار"
           value={field}
           onChange={(e) => select(e.target.value as typeof field)}
@@ -258,8 +259,8 @@ function Trend() {
           <option value="cost_rial">هزینه</option>
           <option value="requests">درخواست</option>
           <option value="tokens">توکن</option>
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="بازه نمودار"
           value={interval}
           onChange={(e) => choose(e.target.value)}
@@ -267,7 +268,7 @@ function Trend() {
           <option value="day">روزانه</option>
           <option value="week">هفتگی</option>
           <option value="month">ماهانه</option>
-        </select>
+        </Select>
       </div>
       {!data ? (
         <Feedback error={error} retry={refresh} />

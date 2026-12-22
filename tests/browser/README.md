@@ -15,6 +15,14 @@ The runner also syncs the loopback HTTP model catalog using an exact, test-proce
 
 The revision scenario edits the first turn of a three-model chat and switches between branches before and after a reload. It checks the inherited model settings, restores a follow-up turn and verifies that browsing makes no additional provider calls. It also checks an incomplete streamed formula, a completed KaTeX fraction, literal code, Persian text direction and local horizontal scrolling for a long formula at 320 px in both themes.
 
+## Shared Select
+
+Run the standalone form and keyboard checks against the frontend Vite dev server with the same Playwright installation. They use a local test page and need no backend or credentials.
+
+```sh
+PORTAL_TEST_URL=http://127.0.0.1:5173 node tests/browser/select.cjs
+```
+
 ## Provider management and model selector
 
 Use an isolated, migrated PostgreSQL database with an active staff superuser and an ordinary user. The test creates a connection and grants access to the ordinary user. Discard the database after testing. Run the Django ASGI server and the Playwright runner in the **same network namespace** so the fixture on 127.0.0.1 is reachable. For Vite on port 5173 and the backend on port 8000, set these backend variables in addition to the usual development environment.

@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { useContext, useState } from "react";
 import {
   RefreshCw,
@@ -321,7 +322,7 @@ export default function Exchange() {
       </details>
       <div className="adm-line">
         <h2>تاریخچه نرخ‌ها</h2>
-        <select
+        <Select
           aria-label="فیلتر تاریخچه"
           value={kind}
           onChange={(e) => {
@@ -333,7 +334,7 @@ export default function Exchange() {
           <option value="manual">دستی</option>
           <option value="auto">خودکار</option>
           <option value="review">نوسان غیرعادی</option>
-        </select>
+        </Select>
       </div>
       {data.history.count ? (
         <>

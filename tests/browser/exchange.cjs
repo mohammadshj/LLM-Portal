@@ -51,7 +51,8 @@ async function run() {
     await p.setViewportSize({ width: 1440, height: 940 });
     await p.goto(base + "/settings/models/");
     await button("تنظیمات مدل نمایشی الف").click();
-    await field("pricing_currency").selectOption("USD");
+    await p.getByRole("combobox", { name: "نوع قیمت‌گذاری" }).click();
+    await p.getByRole("option", { name: "تعرفه شناور دلاری" }).click();
     await field("incoming").fill("2");
     await field("outgoing").fill("8");
     await field("markup").fill("10");

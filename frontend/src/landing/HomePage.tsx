@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  BookOpenText,
   Layers3,
   MessagesSquare,
   HeartPulse,
@@ -27,12 +26,6 @@ const features = [
     text: "مدل‌ها را بر اساس کاربرد، نوع دسترسی و سال انتشار پیدا کنید.",
     href: "/medical-models",
     icon: Layers3,
-  },
-  {
-    title: "شناسنامه و منابع علمی",
-    text: "با معماری، محدودیت‌ها و منابع علمی مدل Meditron آشنا شوید.",
-    href: "/medical-models/meditron",
-    icon: BookOpenText,
   },
 ];
 const selected = models.filter((m) =>

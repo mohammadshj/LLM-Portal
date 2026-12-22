@@ -1,3 +1,4 @@
+import { Select } from "../Select";
 import { rateLabel } from "../tariff";
 import { useState, useContext } from "react";
 import { Settings2, Plus } from "lucide-react";
@@ -64,7 +65,7 @@ export default function Models() {
           value={filters.q || ""}
           change={(v) => change("q", v)}
         />
-        <select
+        <Select
           aria-label="سرویس"
           onChange={(e) => {
             const v = e.target.value;
@@ -84,8 +85,8 @@ export default function Models() {
               {c.name}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="وضعیت"
           onChange={(e) => change("status", e.target.value)}
         >
@@ -94,8 +95,8 @@ export default function Models() {
           <option value="disabled">غیرفعال</option>
           <option value="unpriced">بدون تعرفهٔ کامل</option>
           <option value="missing">غایب</option>
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="قابلیت"
           onChange={(e) => change("flag", e.target.value)}
         >
@@ -105,7 +106,7 @@ export default function Models() {
               {labels[k] || k}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="adm-line">
         <small>تعرفهٔ فروش برای یک میلیون توکن · تومان</small>

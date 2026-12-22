@@ -18,7 +18,20 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-در `.env` برای `DJANGO_SECRET_KEY` و `POSTGRES_PASSWORD` دو مقدار تصادفی مستقل بگذارید. برای آزمایش محلی روی HTTP، `DJANGO_DEBUG=true` تنظیم کنید. در استقرار سازمانی، `DJANGO_DEBUG=false`، دامنهٔ واقعی در `DJANGO_ALLOWED_HOSTS`، مبدأ HTTPS در `CSRF_TRUSTED_ORIGINS` و پراکسی میزبان با TLS معتبر لازم است.
+در `.env` برای `DJANGO_SECRET_KEY` و `POSTGRES_PASSWORD` دو مقدار تصادفی مستقل بگذارید. Compose به‌صورت پیش‌فرض پورت ۸۰۸۰ را روی همهٔ رابط‌های IPv4 منتشر می‌کند. برای اجرای محلی یا پراکسی روی همان میزبان، `PORTAL_HTTP_BIND=127.0.0.1` بگذارید. برای استقرار عمومی از HTTPS با TLS معتبر، `DJANGO_DEBUG=false` و `DJANGO_ALLOW_INSECURE_HTTP=false` استفاده کنید. دامنهٔ واقعی را در `DJANGO_ALLOWED_HOSTS` و مبدأ HTTPS را در `CSRF_TRUSTED_ORIGINS` قرار دهید.
+
+برای آزمایش HTTP در شبکهٔ ایزوله، نمونهٔ زیر را با IP یا نام واقعی سرور و پورت دلخواه در `.env` تطبیق دهید. برای آزمایش روی خود رایانه، آدرس اتصال را به `127.0.0.1` محدود کنید و از `http://localhost:8080` استفاده کنید.
+
+```dotenv
+PORTAL_HTTP_BIND=0.0.0.0
+PORTAL_HTTP_PORT=8080
+DJANGO_DEBUG=false
+DJANGO_ALLOW_INSECURE_HTTP=true
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,192.0.2.10
+CSRF_TRUSTED_ORIGINS=http://192.0.2.10:8080
+```
+
+نشانی نمونه برای مرورگر `http://192.0.2.10:8080` است. HTTP رمز عبور و کوکی نشست را در مسیر رمزگذاری نمی‌کند. دسترسی پورت را به شبکهٔ آزمایش محدود کنید و از داده‌های واقعی استفاده نکنید. در نصب موجود، برای اعمال تغییرات وب و تنظیمات ورود، `docker compose up -d --build --no-deps backend web` را اجرا کنید.
 
 ```sh
 docker compose build

@@ -202,7 +202,6 @@ p {
 .line,
 .brand-row,
 .modal-head,
-.account,
 .card-head,
 .workspace-head,
 .header-actions,
@@ -361,7 +360,6 @@ p {
   background: transparent;
 }
 .history-link bdi,
-.account strong,
 .chip bdi,
 .crumb h1 {
   overflow: hidden;
@@ -398,31 +396,6 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--accent);
 }
-.account {
-  padding-top: 12px;
-  width: 100%;
-  border: 0;
-  justify-content: flex-start;
-  text-align: start;
-  background: transparent;
-}
-.account > svg {
-  width: 33px;
-  height: 33px;
-  color: var(--accent);
-}
-.account > div {
-  flex: 1;
-  min-width: 0;
-}
-.account strong,
-.account small {
-  display: block;
-}
-.account strong {
-  width: fit-content;
-  max-width: 100%;
-}
 .rail {
   align-items: center;
   padding-inline: 6px;
@@ -448,9 +421,6 @@ progress::-moz-progress-bar {
   gap: 9px;
   min-width: 0;
   color: var(--muted);
-}
-.crumb span {
-  white-space: nowrap;
 }
 .crumb h1 {
   font-size: 16px;
@@ -550,17 +520,6 @@ progress::-moz-progress-bar {
 .stop svg {
   width: 12px;
   fill: currentColor;
-}
-.composer-note {
-  margin-top: 5px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.composer-note span {
-  display: inline-block;
 }
 .messages {
   display: grid;
@@ -1088,9 +1047,6 @@ dialog::backdrop {
   .composer {
     padding: 9px;
   }
-  .composer-note span,
-  .crumb > svg,
-  .crumb > span,
   .live-state,
   .send span {
     display: none;
@@ -1123,9 +1079,6 @@ dialog::backdrop {
   .stop,
   .picker-button {
     min-height: 42px;
-  }
-  .composer-note {
-    font-size: 12px;
   }
 }
 @media (max-width: 640px) {
@@ -1348,10 +1301,6 @@ dialog::backdrop {
 .history-row .icon {
   color: var(--muted);
 }
-.account span {
-  min-width: 0;
-  flex: 1;
-}
 .quota {
   border: 0;
   border-block-start: 1px solid var(--line);
@@ -1520,16 +1469,8 @@ dialog::backdrop {
   vertical-align: middle;
 }
 .chip svg,
-.picker-button svg:last-child,
-.crumb > svg:nth-of-type(2) {
+.picker-button svg:last-child {
   width: 13px;
-}
-.account > svg:first-child {
-  width: 25px;
-  height: 25px;
-}
-.account > svg:last-child {
-  width: 16px;
 }
 .history-row .icon svg {
   width: 16px;

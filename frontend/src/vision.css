@@ -22,25 +22,13 @@
   background: var(--side);
   border-color: var(--line);
 }
-.image-hint,
 .image-warning {
   display: flex;
   align-items: center;
   gap: 6px;
   line-height: 1.75;
-  color: var(--muted);
   font-size: 12px;
   overflow-wrap: anywhere;
-}
-.image-hint {
-  margin-top: 5px;
-}
-.image-hint svg {
-  height: 15px;
-  width: 15px;
-  flex: none;
-}
-.image-warning {
   color: var(--danger);
   padding-block: 3px;
 }
@@ -168,9 +156,6 @@
   .image-draft .image-preview {
     width: 70px;
     height: 70px;
-  }
-  .image-hint {
-    font-size: 11px;
   }
 }
 @container (max-width:380px) {

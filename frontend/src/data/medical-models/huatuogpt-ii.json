@@ -1,0 +1,128 @@
+{
+  "id": "huatuogpt-ii",
+  "slug": "huatuogpt-ii",
+  "name": "HuatuoGPT-II",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "متون پزشکی را به جفت‌های پرسش و پاسخ تبدیل می‌کند و آن‌ها را همراه نمونه‌های دستوری در یک مرحله به مدل می‌آموزد."
+  },
+  "supportedLanguages": [
+    "چینی",
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B",
+    "13B",
+    "34B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "Baichuan2 / Yi-34B",
+  "trainingMethods": [
+    "سازگارسازی تک‌مرحله‌ای"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "license": "Apache 2.0 برای وزن‌های منتشرشده",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "دسترسی به همهٔ متون خام مورد استفاده در آموزش تأیید نشده است."
+  ],
+  "trainingData": [
+    "متون پزشکی تبدیل‌شده به پرسش و پاسخ",
+    "داده‌های SFT"
+  ],
+  "links": {
+    "paper": "https://openreview.net/forum?id=eJ3cHNu7ss",
+    "github": "https://github.com/FreedomIntelligence/HuatuoGPT-II",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/HuatuoGPT2-7B"
+  },
+  "references": [
+    {
+      "title": "HuatuoGPT2-34B",
+      "url": "https://huggingface.co/FreedomIntelligence/HuatuoGPT2-34B"
+    },
+    {
+      "title": "HuatuoGPT2-13B",
+      "url": "https://huggingface.co/FreedomIntelligence/HuatuoGPT2-13B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "41.13%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "45.68%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "41.87%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "47.41%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMB",
+      "score": "60.39%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMB",
+      "score": "63.34%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMExam",
+      "score": "65.81%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMExam",
+      "score": "68.98%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMMLU Medical",
+      "score": "59.08%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "CMMLU Medical",
+      "score": "61.45%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "C-Eval Medical",
+      "score": "62.40%",
+      "context": "7B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    },
+    {
+      "dataset": "C-Eval Medical",
+      "score": "64.00%",
+      "context": "13B",
+      "source": "https://openreview.net/forum?id=eJ3cHNu7ss"
+    }
+  ]
+}

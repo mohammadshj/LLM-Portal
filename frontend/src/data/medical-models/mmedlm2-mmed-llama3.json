@@ -1,0 +1,55 @@
+{
+  "id": "mmedlm2-mmed-llama3",
+  "slug": "mmedlm2-mmed-llama3",
+  "name": "MMedLM2 / MMed-Llama3",
+  "developer": "Shanghai Jiao Tong University و Shanghai AI Laboratory",
+  "description": {
+    "fa": "دو مدل برای پردازش متون و پاسخ به پرسش‌های پزشکی در شش زبان‌اند. MMedLM2 از InternLM2 و MMed-Llama3 از Llama 3 استفاده می‌کند."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "چینی",
+    "ژاپنی",
+    "فرانسوی",
+    "روسی",
+    "اسپانیایی"
+  ],
+  "parameters": [
+    "7B",
+    "8B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "InternLM2-7B / Llama-3-8B",
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "طول توالی آموزشی دو نسخه به‌ترتیب ۲۰۴۸ و ۸۱۹۲ توکن است."
+  ],
+  "trainingData": [
+    "MMedC"
+  ],
+  "versions": [
+    "MMedLM2",
+    "MMed-Llama3"
+  ],
+  "links": {
+    "paper": "https://doi.org/10.1038/s41467-024-52417-z",
+    "github": "https://github.com/MAGIC-AI4Med/MMedLM",
+    "huggingface": "https://huggingface.co/Henrychur/MMed-Llama-3-8B"
+  },
+  "references": [
+    {
+      "title": "MMedLM2",
+      "url": "https://huggingface.co/Henrychur/MMedLM2"
+    }
+  ]
+}

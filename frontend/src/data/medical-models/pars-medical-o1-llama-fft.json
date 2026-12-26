@@ -1,0 +1,48 @@
+{
+  "id": "pars-medical-o1-llama-fft",
+  "slug": "pars-medical-o1-llama-fft",
+  "name": "Pars-Medical-o1-Llama-FFT",
+  "developer": "HexQuant",
+  "description": {
+    "fa": "یک مدل مولد دوزبانه برای پاسخ‌های پزشکی فارسی و انگلیسی است. وزن‌های اصلی و نسخه‌های کم‌حجم GGUF برای بررسی اجرای محلی عرضه شده‌اند."
+  },
+  "supportedLanguages": [
+    "فارسی",
+    "انگلیسی"
+  ],
+  "parameters": [
+    "3.2B"
+  ],
+  "baseModel": "Llama-3.2-3B-Instruct",
+  "trainingMethods": [
+    "تنظیم کامل وزن‌ها طبق گزارش ناشر"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "ناشر این نسخه را آزمایشی معرفی کرده و ارزیابی کمی قابل اتکایی در گزارش ارائه نشده است."
+  ],
+  "aliases": [
+    "پارس مدیکال",
+    "Pars-Medical-01-Llama-FFT"
+  ],
+  "versions": [
+    "Beta",
+    "GGUF"
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/HexQuant/Pars-Medical-o1-Llama-FFT"
+  },
+  "references": [
+    {
+      "title": "Pars-Medical-o1-Llama-FFT-GGUF",
+      "url": "https://huggingface.co/HexQuant/Pars-Medical-o1-Llama-FFT-GGUF"
+    }
+  ]
+}

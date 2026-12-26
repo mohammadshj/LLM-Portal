@@ -1,0 +1,125 @@
+{
+  "id": "aloe-beta",
+  "slug": "aloe-beta",
+  "name": "Aloe Beta",
+  "developer": "HPAI · Barcelona Supercomputing Center",
+  "description": {
+    "fa": "مدل‌های متنی Aloe Beta با ترکیب آموزش دستوری، ادغام وزن‌ها و یادگیری ترجیحات برای پاسخ‌گویی به پرسش‌های پزشکی توسعه یافته‌اند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "70B",
+    "72B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Qwen2.5 / Llama 3.1",
+  "trainingMethods": [
+    "SFT، ادغام مدل‌ها و DPO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "license": "CC BY-NC 4.0",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "نتایج بازیابی اطلاعات و پاسخ‌گویی مستقیم به تنظیمات متفاوتی مربوط‌اند."
+  ],
+  "trainingData": [
+    "حدود ۱٫۸ میلیارد توکن از ۲۰ وظیفهٔ پزشکی",
+    "داده‌های ترجیحی"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://www.nature.com/articles/s41746-026-02637-y",
+    "github": "https://github.com/HPAI-BSC/prompt_engine",
+    "huggingface": "https://huggingface.co/HPAI-BSC/Qwen2.5-Aloe-Beta-7B"
+  },
+  "references": [
+    {
+      "title": "2405.01886",
+      "url": "https://arxiv.org/abs/2405.01886"
+    },
+    {
+      "title": "Qwen2.5-Aloe-Beta-72B",
+      "url": "https://huggingface.co/HPAI-BSC/Qwen2.5-Aloe-Beta-72B"
+    },
+    {
+      "title": "Llama3.1-Aloe-Beta-8B",
+      "url": "https://huggingface.co/HPAI-BSC/Llama3.1-Aloe-Beta-8B"
+    },
+    {
+      "title": "Llama3.1-Aloe-Beta-70B",
+      "url": "https://huggingface.co/HPAI-BSC/Llama3.1-Aloe-Beta-70B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "65.36%",
+      "context": "Aloe Beta 7B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "64.65%",
+      "context": "Aloe Beta 8B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "62.25%",
+      "context": "Aloe Beta 7B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "59.57%",
+      "context": "Aloe Beta 8B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MultiMedQA",
+      "score": "66.39%",
+      "context": "Aloe Beta 7B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MultiMedQA",
+      "score": "64.51%",
+      "context": "Aloe Beta 8B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MMLU",
+      "score": "79.36%",
+      "context": "Aloe Beta 7B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "MMLU",
+      "score": "76.50%",
+      "context": "Aloe Beta 8B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "CareQA",
+      "score": "74.56%",
+      "context": "Aloe Beta 7B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    },
+    {
+      "dataset": "CareQA",
+      "score": "70.77%",
+      "context": "Aloe Beta 8B",
+      "source": "https://www.nature.com/articles/s41746-026-02637-y"
+    }
+  ]
+}

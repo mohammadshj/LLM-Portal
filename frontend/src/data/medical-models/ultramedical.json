@@ -1,0 +1,83 @@
+{
+  "id": "ultramedical",
+  "slug": "ultramedical",
+  "name": "UltraMedical",
+  "developer": "Tsinghua C3I Lab",
+  "description": {
+    "fa": "مجموعه‌ای از مدل‌ها و داده‌های دستوری پزشکی است که برای بررسی اثر تنظیم نظارت‌شده و یادگیری از ترجیحات روی پاسخ‌های پزشکی توسعه یافته است."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8B",
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Llama 3 / Llama 3.1",
+  "trainingMethods": [
+    "SFT، DPO و KTO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "نسخه‌های مبتنی بر Llama 3 و Llama 3.1 باید جداگانه ارزیابی شوند."
+  ],
+  "trainingData": [
+    "UltraMedical",
+    "UltraMedical-Preference"
+  ],
+  "versions": [
+    "Llama 3 و Llama 3.1 در دو اندازهٔ 8B و 70B"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf",
+    "huggingface": "https://huggingface.co/TsinghuaC3I/Llama-3.1-8B-UltraMedical",
+    "github": "https://github.com/TsinghuaC3I/UltraMedical"
+  },
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "73.3%",
+      "context": "8B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "82.2%",
+      "context": "70B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "61.5%",
+      "context": "8B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "72.3%",
+      "context": "70B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "77.0%",
+      "context": "8B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "78.8%",
+      "context": "70B + SFT · Zero-shot CoT",
+      "source": "https://papers.nips.cc/paper_files/paper/2024/file/2dfc26ce9039f00eee4aba0c54931e46-Paper-Datasets_and_Benchmarks_Track.pdf"
+    }
+  ]
+}

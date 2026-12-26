@@ -1,0 +1,104 @@
+{
+  "id": "openbiollm",
+  "slug": "openbiollm",
+  "name": "OpenBioLLM",
+  "developer": "Saama AI Labs",
+  "description": {
+    "fa": "مدل‌های متنی ۸ و ۷۰ میلیاردی این خانواده برای پاسخ به پرسش‌ها و پردازش متون زیست‌پزشکی تنظیم شده‌اند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8B",
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Llama 3",
+  "trainingMethods": [
+    "QLoRA و DPO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "اعتبارسنجی برای استفادهٔ بالینی مستقل در گزارش ارائه نشده است."
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "huggingface": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+  },
+  "references": [
+    {
+      "title": "Llama3-OpenBioLLM-70B",
+      "url": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "58.99%",
+      "context": "8B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "78.16%",
+      "context": "70B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "56.91%",
+      "context": "8B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "74.01%",
+      "context": "70B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "74.12%",
+      "context": "8B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "78.97%",
+      "context": "70B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    },
+    {
+      "dataset": "Anatomy",
+      "score": "69.83%",
+      "context": "8B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+    },
+    {
+      "dataset": "Anatomy",
+      "score": "83.90%",
+      "context": "70B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    },
+    {
+      "dataset": "Medical Genetics",
+      "score": "86.10%",
+      "context": "8B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-8B"
+    },
+    {
+      "dataset": "Medical Genetics",
+      "score": "93.20%",
+      "context": "70B · Zero-shot",
+      "source": "https://huggingface.co/aaditya/Llama3-OpenBioLLM-70B"
+    }
+  ]
+}

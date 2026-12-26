@@ -1,0 +1,70 @@
+{
+  "id": "huatuogpt-o1-7b",
+  "slug": "huatuogpt-o1-7b",
+  "name": "HuatuoGPT-o1-7B",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "برای حل مسائل چندمرحله‌ای پزشکی، ابتدا مسیرهای استدلال و پاسخ‌های بررسی‌شده را می‌آموزد و سپس با بازخورد تقویتی تنظیم می‌شود."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "چینی"
+  ],
+  "parameters": [
+    "7B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Qwen2.5-7B-Instruct",
+  "trainingMethods": [
+    "تنظیم نظارت‌شده و یادگیری تقویتی PPO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "نسخه‌های ۸ و ۷۰ میلیاردی از مدل پایهٔ متفاوتی استفاده می‌کنند."
+  ],
+  "trainingData": [
+    "مسائل آموزشی MedQA و MedMCQA"
+  ],
+  "capabilities": [
+    "حل مسائل چندمرحله‌ای"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://aclanthology.org/2025.findings-acl.751/",
+    "github": "https://github.com/FreedomIntelligence/HuatuoGPT-o1",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/HuatuoGPT-o1-7B"
+  },
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "72.0%",
+      "context": "HuatuoGPT-o1-7B",
+      "source": "https://aclanthology.org/2025.findings-acl.751/"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "62.5%",
+      "context": "HuatuoGPT-o1-7B",
+      "source": "https://aclanthology.org/2025.findings-acl.751/"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "78.6%",
+      "context": "HuatuoGPT-o1-7B",
+      "source": "https://aclanthology.org/2025.findings-acl.751/"
+    },
+    {
+      "dataset": "MMLU-Pro Medical",
+      "score": "68.3%",
+      "context": "HuatuoGPT-o1-7B",
+      "source": "https://aclanthology.org/2025.findings-acl.751/"
+    }
+  ]
+}

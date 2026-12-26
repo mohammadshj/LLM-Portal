@@ -1,0 +1,49 @@
+{
+  "id": "maira-2",
+  "slug": "maira-2",
+  "name": "MAIRA-2",
+  "developer": "Microsoft Research Health Futures",
+  "description": {
+    "fa": "رادیوگرافی قفسهٔ سینه و اطلاعات زمینه‌ای را به توصیف یافته‌های رادیولوژی تبدیل می‌کند. در نسخهٔ منتشرشده، بخش زبانی هفت میلیارد پارامتر دارد."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B"
+  ],
+  "baseModel": "Vicuna-7B-v1.5",
+  "trainingMethods": [
+    "تنظیم کامل بخش زبانی با رمزگذار تصویر ثابت"
+  ],
+  "architecture": "RAD-DINO + Vicuna",
+  "license": "Microsoft Research License Agreement",
+  "logo": "/medical/logos/microsoft.png",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "دسترسی مشروط",
+  "clinicalApplications": [
+    "گزارش رادیولوژی"
+  ],
+  "limitations": [
+    "نسخهٔ ۱۳ میلیاردی پژوهشی است. کاربرد اصلی این خانواده تولید گزارش است و برای مکالمهٔ عمومی بهینه نشده است."
+  ],
+  "aliases": [
+    "مایکروسافت",
+    "مایرا"
+  ],
+  "versions": [
+    "7B منتشرشده",
+    "13B پژوهشی"
+  ],
+  "capabilities": [
+    "تولید بخش یافته‌های گزارش"
+  ],
+  "medicalSpecialties": [
+    "رادیولوژی"
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/microsoft/maira-2"
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "clinical-camel-70b",
+  "slug": "clinical-camel-70b",
+  "name": "Clinical Camel 70B",
+  "developer": "University of Toronto و همکاران",
+  "description": {
+    "fa": "پژوهشگران دانش متون پزشکی را به گفت‌وگوهای مصنوعی تبدیل کردند و از آن برای تنظیم مدل در پاسخ‌گویی پزشکی و نگارش یادداشت بالینی استفاده کردند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "70B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "Llama-2-70B",
+  "trainingMethods": [
+    "QLoRA"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی مشروط",
+  "clinicalApplications": [
+    "تولید یادداشت بالینی"
+  ],
+  "limitations": [
+    "دریافت وزن‌ها مستلزم پذیرش شرایط دسترسی است و انتشار کامل دادهٔ آموزشی تأیید نشده است."
+  ],
+  "trainingData": [
+    "مکالمات مصنوعی برگرفته از متون پزشکی"
+  ],
+  "capabilities": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2305.12031",
+    "github": "https://github.com/bowang-lab/clinical-camel",
+    "huggingface": "https://huggingface.co/wanglab/ClinicalCamel-70B"
+  },
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA (USMLE)",
+      "score": "60.7%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "54.2%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "77.9%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    },
+    {
+      "dataset": "USMLE Sample Exam",
+      "score": "64.3%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    },
+    {
+      "dataset": "MMLU Clinical Knowledge",
+      "score": "72.8%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    },
+    {
+      "dataset": "MMLU Professional Medicine",
+      "score": "75.0%",
+      "context": "Clinical Camel 70B · Five-shot",
+      "source": "https://arxiv.org/abs/2305.12031"
+    }
+  ]
+}

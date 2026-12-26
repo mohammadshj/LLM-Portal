@@ -1,0 +1,51 @@
+{
+  "id": "huatuogpt-vision",
+  "slug": "huatuogpt-vision",
+  "name": "HuatuoGPT-Vision",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "با بیش از یک میلیون نمونهٔ پرسش و پاسخ تصویری PubMedVision آموزش دیده است و برای توضیح شکل‌ها و تصاویر مقالات پزشکی به کار می‌رود."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "چینی"
+  ],
+  "parameters": [
+    "7B",
+    "34B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Qwen2-7B / Yi-1.5-34B",
+  "trainingMethods": [
+    "تنظیم دستوری چندوجهی"
+  ],
+  "architecture": "LLaVA-v1.5",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "طول ورودی قابل پردازش به مدل پایه و تنظیمات پردازش تصویر وابسته است."
+  ],
+  "trainingData": [
+    "PubMedVision"
+  ],
+  "capabilities": [
+    "توضیح تصاویر مقالات"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2406.19280",
+    "github": "https://github.com/FreedomIntelligence/HuatuoGPT-Vision",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/HuatuoGPT-Vision-7B"
+  },
+  "references": [
+    {
+      "title": "HuatuoGPT-Vision-34B",
+      "url": "https://huggingface.co/FreedomIntelligence/HuatuoGPT-Vision-34B"
+    }
+  ]
+}

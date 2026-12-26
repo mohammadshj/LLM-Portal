@@ -1,0 +1,53 @@
+{
+  "id": "llava-med",
+  "slug": "llava-med",
+  "name": "LLaVA-Med v1.5",
+  "developer": "Microsoft Research",
+  "description": {
+    "fa": "با اتصال رمزگذار CLIP به مدل زبانی Mistral، امکان گفت‌وگو دربارهٔ تصاویر رادیولوژی، آسیب‌شناسی و نمودارهای مقالات پزشکی را فراهم می‌کند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8B"
+  ],
+  "releaseYear": 2024,
+  "releaseDate": "2024-05-13",
+  "baseModel": "Mistral-7B-Instruct-v0.2",
+  "trainingMethods": [
+    "هم‌ترازی زیست‌پزشکی و تنظیم دستوری تصویری"
+  ],
+  "architecture": "CLIP ViT-L/14 + Mistral",
+  "logo": "/medical/logos/microsoft.png",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "ممکن است یافته‌های تصویر را اشتباه تفسیر کند. کاربرد اعلام‌شدهٔ نسخهٔ بررسی‌شده پژوهشی است."
+  ],
+  "trainingData": [
+    "PMC-15M"
+  ],
+  "aliases": [
+    "مایکروسافت",
+    "لاوا مد",
+    "LLaVA-Med"
+  ],
+  "capabilities": [
+    "توضیح نمودارها",
+    "گفت‌وگوی تصویری چندمرحله‌ای"
+  ],
+  "medicalSpecialties": [
+    "رادیولوژی",
+    "آسیب‌شناسی"
+  ],
+  "links": {
+    "github": "https://github.com/microsoft/LLaVA-Med",
+    "huggingface": "https://huggingface.co/microsoft/llava-med-v1.5-mistral-7b"
+  }
+}

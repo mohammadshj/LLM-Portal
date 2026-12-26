@@ -1,0 +1,44 @@
+{
+  "id": "huatuogpt-v1",
+  "slug": "huatuogpt-v1",
+  "name": "HuatuoGPT v1",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "نسل اول این خانواده از ترکیب دستورهای واقعی پزشکان و گفت‌وگوهای مصنوعی برای پاسخ‌گویی به پرسش‌ها و ادامهٔ مکالمات پزشکی استفاده می‌کند."
+  },
+  "supportedLanguages": [
+    "چینی"
+  ],
+  "parameters": [
+    "7B",
+    "13B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "Baichuan-7B / Ziya-LLaMA-13B",
+  "trainingMethods": [
+    "تنظیم نظارت‌شدهٔ پزشکی"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "گفت‌وگوی پزشکی"
+  ],
+  "limitations": [
+    "نسخهٔ ۱۳ میلیاردی به شکل اختلاف وزن منتشر شده و به مدل پایه نیاز دارد."
+  ],
+  "trainingData": [
+    "دستورها و مکالمات واقعی پزشکان و نمونه‌های مصنوعی"
+  ],
+  "versions": [
+    "HuatuoGPT-7B",
+    "HuatuoGPT-13B-Delta"
+  ],
+  "links": {
+    "paper": "https://aclanthology.org/2023.findings-emnlp.725/",
+    "github": "https://github.com/FreedomIntelligence/HuatuoGPT",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/HuatuoGPT-7B"
+  }
+}

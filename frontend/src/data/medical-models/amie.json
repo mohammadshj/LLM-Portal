@@ -1,0 +1,50 @@
+{
+  "id": "amie",
+  "slug": "amie",
+  "name": "AMIE",
+  "developer": "Google Research و Google DeepMind",
+  "description": {
+    "fa": "سامانه‌ای پژوهشی برای گرفتن شرح‌حال در گفت‌وگو است. اطلاعات را در چند مرحله جمع می‌کند، سؤال تکمیلی می‌پرسد و فرضیه‌های تشخیصی را بررسی می‌کند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [],
+  "releaseYear": 2024,
+  "releaseDate": "2024-01-12",
+  "baseModel": "PaLM 2 در نسل اول",
+  "trainingMethods": [
+    "تنظیم دستوری و گفت‌وگوی شبیه‌سازی‌شده"
+  ],
+  "architecture": "Transformer",
+  "logo": "/medical/logos/google.png",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی پژوهشی محدود",
+  "clinicalApplications": [
+    "گفت‌وگوی پزشکی"
+  ],
+  "limitations": [
+    "عملکرد مکالمهٔ بالینی به زبان فارسی در گزارش ارزیابی نشده است."
+  ],
+  "aliases": [
+    "گوگل",
+    "امی",
+    "Articulate Medical Intelligence Explorer"
+  ],
+  "capabilities": [
+    "گرفتن شرح‌حال",
+    "تولید پرسش تکمیلی",
+    "بررسی تشخیص افتراقی"
+  ],
+  "links": {
+    "paper": "https://www.nature.com/articles/s41586-025-08869-4"
+  },
+  "references": [
+    {
+      "title": "2505.04653",
+      "url": "https://arxiv.org/abs/2505.04653"
+    }
+  ]
+}

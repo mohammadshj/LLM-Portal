@@ -1,0 +1,39 @@
+{
+  "id": "chatdoctor",
+  "slug": "chatdoctor",
+  "name": "ChatDoctor",
+  "developer": "Yunxiang Li و همکاران، UT Southwestern",
+  "description": {
+    "fa": "برای شبیه‌سازی گفت‌وگوی پزشک و بیمار با مکالمات واقعی آموزش دیده است. نسخه‌های توسعه‌یافته می‌توانند پاسخ را با بازیابی اطلاعات از منابع بیرونی تکمیل کنند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "LLaMA-7B",
+  "trainingMethods": [
+    "تنظیم نظارت‌شده روی مکالمات پزشکی"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دریافت از مخزن پروژه",
+  "clinicalApplications": [
+    "گفت‌وگوی پزشکی"
+  ],
+  "limitations": [
+    "توانایی بازیابی اطلاعات به نسخه و پایگاه متصل به آن بستگی دارد."
+  ],
+  "trainingData": [
+    "HealthCareMagic",
+    "iCliniq"
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2303.14070",
+    "github": "https://github.com/Kent0n-Li/ChatDoctor"
+  }
+}

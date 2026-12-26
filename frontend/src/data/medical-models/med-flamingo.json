@@ -1,0 +1,39 @@
+{
+  "id": "med-flamingo",
+  "slug": "med-flamingo",
+  "name": "Med-Flamingo",
+  "developer": "Michael Moor و همکاران، Stanford University",
+  "description": {
+    "fa": "رمزگذار تصویر CLIP را از طریق لایه‌های توجه متقاطع به LLaMA متصل می‌کند تا با مشاهدهٔ چند مثال به سؤال‌های تصویری پزشکی پاسخ دهد."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8.3B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "OpenFlamingo-9B V1",
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش"
+  ],
+  "architecture": "Flamingo با Perceiver Resampler و Gated Cross-Attention",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "از حدود ۸٫۳ میلیارد پارامتر کل، حدود ۱٫۳ میلیارد پارامتر در آموزش تخصصی به‌روز شده‌اند."
+  ],
+  "capabilities": [
+    "یادگیری از چند نمونه"
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2307.15189",
+    "github": "https://github.com/snap-stanford/med-flamingo",
+    "huggingface": "https://huggingface.co/med-flamingo/med-flamingo"
+  }
+}

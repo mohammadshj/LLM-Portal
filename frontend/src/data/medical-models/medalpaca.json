@@ -2,13 +2,13 @@
   "id": "medalpaca",
   "slug": "medalpaca",
   "name": "MedAlpaca",
-  "developer": "تیم MedAlpaca",
+  "developer": "Keno K. Bressem، Tianyu Han و همکاران",
   "releaseYear": 2023,
   "aliases": [
     "مدآلپاکا"
   ],
   "description": {
-    "fa": "مدل‌های تنظیم‌شده برای گفتگو و پاسخ به پرسش‌های پزشکی با داده‌هایی مانند فلش‌کارت، ویکی و مکالمات پزشکی."
+    "fa": "با بیش از ۱۶۰ هزار نمونه، از جمله فلش‌کارت‌ها و پرسش‌های آموزشی، برای پاسخ‌گویی به سؤالات پزشکی و گفت‌وگو تنظیم شده است."
   },
   "category": [
     "مدل مولد"
@@ -26,6 +26,22 @@
   "baseModel": "LLaMA",
   "clinicalApplications": [
     "پاسخ به پرسش‌های پزشکی",
-    "گفتگوی پزشکی"
+    "گفتگوی پزشکی",
+    "گفت‌وگوی پزشکی"
+  ],
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "trainingMethods": [
+    "تنظیم نظارت‌شدهٔ کامل و LoRA"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "limitations": [
+    "مجوز مخزن کد به‌تنهایی شرایط استفاده از وزن‌ها را مشخص نمی‌کند."
+  ],
+  "trainingData": [
+    "Medical Meadow",
+    "WikiDoc",
+    "فلش‌کارت‌های پزشکی"
   ]
 }

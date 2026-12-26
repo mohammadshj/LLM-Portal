@@ -1,0 +1,46 @@
+{
+  "id": "medreason",
+  "slug": "medreason",
+  "name": "MedReason",
+  "developer": "UCSC-VLAA و همکاران",
+  "description": {
+    "fa": "در آموزش MedReason از گراف دانش PrimeKG برای تولید مسیرهای استدلال پزشکی استفاده شده است. مجموعهٔ نهایی شامل ۳۲٬۶۸۲ نمونه است."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8B"
+  ],
+  "releaseYear": 2025,
+  "baseModel": "HuatuoGPT-o1-8B",
+  "trainingMethods": [
+    "تنظیم نظارت‌شده"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "مسیرهای استدلال آموزشی با کمک گراف دانش تولید شده‌اند و به بازبینی مستقل نیاز دارند."
+  ],
+  "trainingData": [
+    "MedReason",
+    "PrimeKG"
+  ],
+  "versions": [
+    "MedReason-8B",
+    "MedReason-Llama",
+    "MedReason-Mistral"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2504.00993",
+    "github": "https://github.com/UCSC-VLAA/MedReason",
+    "huggingface": "https://huggingface.co/UCSC-VLAA/MedReason-8B"
+  }
+}

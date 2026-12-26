@@ -2,13 +2,13 @@
   "id": "pmc-llama",
   "slug": "pmc-llama",
   "name": "PMC-LLaMA",
-  "developer": "Chaoyi Wu و همکاران",
+  "developer": "Shanghai Jiao Tong University و Shanghai AI Laboratory",
   "releaseYear": 2023,
   "aliases": [
     "پی ام سی لاما"
   ],
   "description": {
-    "fa": "خانوادهٔ مدل‌های زبانی پزشکی بر پایهٔ LLaMA با پیش‌آموزش روی منابع پزشکی و تنظیم نسخهٔ ۱۳ میلیاردپارامتری با دستورها."
+    "fa": "دانش پزشکی را از مقالات و کتاب‌ها می‌آموزد و سپس برای پاسخ‌گویی تخصصی، گفت‌وگو و استدلال پزشکی با نمونه‌های دستوری تنظیم می‌شود."
   },
   "category": [
     "مدل مولد"
@@ -50,5 +50,16 @@
       "context": "PMC_LLaMA_13B · دقت در جدول QA Benchmark نویسندگان",
       "source": "https://github.com/chaoyi-wu/PMC-LLaMA#qa-benchmark"
     }
-  ]
+  ],
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش و تنظیم دستوری"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "limitations": [
+    "نتایج نسخهٔ دستوری ۱۳ میلیاردی به تمام نسخه‌های پیش‌آموزش‌دیده مربوط نیست."
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است."
 }

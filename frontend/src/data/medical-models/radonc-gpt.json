@@ -1,0 +1,42 @@
+{
+  "id": "radonc-gpt",
+  "slug": "radonc-gpt",
+  "name": "RadOnc-GPT",
+  "developer": "Mayo Clinic و University of Georgia",
+  "description": {
+    "fa": "برای تبدیل متن پرونده‌های پرتودرمانی به اطلاعات ساختاریافته، از جمله تفکیک سابقهٔ بیماری و برنامهٔ درمان، در محیط پژوهشی توسعه یافته است."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [],
+  "releaseYear": 2023,
+  "baseModel": "Llama 2",
+  "trainingMethods": [
+    "تنظیم دستوری با LoRA"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی پژوهشی محدود",
+  "clinicalApplications": [
+    "برنامه‌ریزی پرتودرمانی"
+  ],
+  "limitations": [
+    "اندازهٔ دقیق نسخهٔ اختصاصی اعلام نشده و داده‌های بیماران عمومی نیستند."
+  ],
+  "trainingData": [
+    "پرونده‌های پرتودرمانی Mayo Clinic"
+  ],
+  "capabilities": [
+    "تفکیک سابقهٔ بیماری و برنامهٔ درمان"
+  ],
+  "medicalSpecialties": [
+    "رادیوانکولوژی"
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2309.10160",
+    "website": "https://ai.meta.com/blog/radonc-gpt-meta-llama-2-mayo-clinic/"
+  }
+}

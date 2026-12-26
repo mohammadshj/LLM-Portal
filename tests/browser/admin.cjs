@@ -52,10 +52,12 @@ async function run() {
     await page.locator(".model-link").first().click();
     await page.locator('a.nav-item[href="/chat"]').click();
     assert.equal(await page.locator("#prompt").inputValue(), "پیش‌نویس مدیریت");
+    await page.locator(".account-trigger").click();
     await button("تنظیمات").click();
     await page.getByText("نمای کلی سامانه").waitFor();
     await button("بازگشت به گفتگو").click();
     assert.equal(await page.locator("#prompt").inputValue(), "پیش‌نویس مدیریت");
+    await page.locator(".account-trigger").click();
     await button("تنظیمات").click();
     await page.getByRole("link", { name: "گروه‌ها و دسترسی‌ها" }).click();
     await button("ایجاد گروه").click();
@@ -176,7 +178,10 @@ async function run() {
     );
     await page.setViewportSize({ width: 1200, height: 900 });
     await login(env.PROVIDER_TEST_MEMBER, env.PROVIDER_TEST_MEMBER_PASSWORD);
-    assert.equal(await button("تنظیمات").count(), 0);
+    await page.locator(".account-trigger").click();
+    await button("تنظیمات").click();
+    await page.locator(".account-panel .theme-setting").waitFor();
+    assert.equal(new URL(page.url()).pathname, "/chat");
     for (const route of ["/settings/", "/settings/users/", "/providers/"]) {
       await page.goto(base + route);
       await page.getByText("دسترسی محدود", { exact: true }).waitFor();

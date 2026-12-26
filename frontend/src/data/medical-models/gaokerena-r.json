@@ -1,0 +1,47 @@
+{
+  "id": "gaokerena-r",
+  "slug": "gaokerena-r",
+  "name": "Gaokerena-R",
+  "developer": "Mehrdad Ghassabi و همکاران",
+  "description": {
+    "fa": "برای بهبود استدلال پزشکی فارسی از مقایسهٔ پاسخ‌های ترجیحی استفاده می‌کند. بخشی از داده‌ها از ترجمه و پالایش پرسش‌های MedMCQA تهیه شده‌اند."
+  },
+  "supportedLanguages": [
+    "فارسی"
+  ],
+  "parameters": [
+    "8B"
+  ],
+  "releaseYear": 2025,
+  "releaseDate": "2025-10-22",
+  "baseModel": "Aya-Expanse-8B",
+  "trainingMethods": [
+    "بهینه‌سازی مستقیم ترجیحات (DPO)"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "آداپتور منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "نسخهٔ بررسی‌شده فقط ورودی متنی می‌پذیرد و برای اجرا به مدل پایه نیاز دارد."
+  ],
+  "trainingData": [
+    "پرسش‌های ترجمه‌شدهٔ MedMCQA",
+    "داده‌های ترجیحی فارسی"
+  ],
+  "aliases": [
+    "گائوکرنا",
+    "غصابی"
+  ],
+  "versions": [
+    "R 1.0"
+  ],
+  "links": {
+    "github": "https://github.com/Mehrdadghassabi/Gaokerena-R",
+    "huggingface": "https://huggingface.co/gaokerena/gaokerena-r1.0"
+  }
+}

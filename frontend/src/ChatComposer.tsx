@@ -3,10 +3,11 @@ import { matchesCheckpoint } from "./catalog/mapping";
 import { UploadStrip } from "./Vision";
 import { checkFiles, visionAllowed, type DraftImage } from "./attachmentRules";
 import type { ImageLimits } from "./types";
-import { BookOpen, ImagePlus, ImageOff, ShieldCheck } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  BookOpen,
+  ImagePlus,
   Cpu,
   Server,
   Clock3,
@@ -241,6 +242,11 @@ export function ChatComposer(
     : selected.length === 1
       ? "مدل انتخابی ورودی تصویر ندارد یا پشتیبانی آن تأیید نشده است."
       : "برای مقایسهٔ تصویری، همهٔ مدل‌ها باید ورودی تصویر بپذیرند.";
+  const attachmentTitle = !vision
+    ? reason
+    : props.uploads.length
+      ? "با ارسال پیام، تصاویر برای سرویس مدل‌های انتخابی فرستاده می‌شوند."
+      : `پیش از بارگذاری مشخصات بیمار را بپوشانید. JPEG، PNG یا WebP · حداکثر ${number(props.limits.count)} تصویر، هرکدام تا ${number(props.limits.bytes / 1048576)} مگابایت`;
   const canAttach =
     vision &&
     !processing &&
@@ -264,6 +270,18 @@ export function ChatComposer(
   const reasoningReady = models
     .filter((m) => selected.includes(m.id))
     .every((m) => ready(m.reasoning_profile, props.thinking?.[m.id]));
+  const sendError = !compatible
+    ? "مدل را تغییر دهید یا تصاویر را حذف کنید."
+    : props.exhausted
+      ? "اعتبار آزاد برای مدل انتخابی کافی نیست."
+      : !models.length && !props.modelsLoading
+        ? "به هیچ مدل فعالی دسترسی ندارید. برای دریافت دسترسی با مدیر سامانه تماس بگیرید."
+        : !reasoningReady
+          ? "تنظیمات استدلال مدل انتخابی را بررسی کنید."
+          : !selected.length && models.some((m) => m.pricing_blocked)
+            ? "تعرفه شناور در دسترس نیست. مدل دیگری انتخاب کنید یا بعداً دوباره تلاش کنید."
+            : "";
+  const warning = (vision && imageError) || (!processing && sendError);
   const canSend =
     !processing &&
     !locked &&
@@ -329,9 +347,9 @@ export function ChatComposer(
             props.removeImage(key);
           }}
         />
-        {imageError && vision && (
+        {warning && (
           <small role="alert" className="image-warning">
-            {imageError}
+            {warning}
           </small>
         )}
         <label className="sr-only" htmlFor="prompt">
@@ -366,11 +384,10 @@ export function ChatComposer(
           <button
             type="button"
             aria-label="پیوست تصویر"
-            aria-describedby="image-hint"
             className="icon attach-image"
             disabled={!canAttach}
             onClick={() => input.current?.click()}
-            title={!vision ? reason : "پیوست تصویر"}
+            title={attachmentTitle}
           >
             <ImagePlus />
           </button>
@@ -390,10 +407,11 @@ export function ChatComposer(
           <div className="chips">
             {selected.map((id) => {
               const m = models.find((m) => m.id === id);
+              if (!m) return null;
+              const profile = profiles.find((p) => matchesCheckpoint(p, m));
               return (
-                m && (
+                <span className="selected-model" key={id}>
                   <button
-                    key={id}
                     className="chip"
                     type="button"
                     disabled={processing}
@@ -407,7 +425,17 @@ export function ChatComposer(
                     <bdi>{m.name}</bdi>
                     <X />
                   </button>
-                )
+                  {profile && (
+                    <a
+                      href={"/medical-models/" + profile.slug}
+                      className="profile-link"
+                      title={"شناسنامهٔ " + profile.name}
+                      aria-label={"شناسنامهٔ " + profile.name}
+                    >
+                      <BookOpen />
+                    </a>
+                  )}
+                </span>
               );
             })}
           </div>
@@ -427,7 +455,13 @@ export function ChatComposer(
               className="primary send"
               type="submit"
               disabled={!canSend}
-              title="ارسال پیام"
+              title={
+                !selected.length
+                  ? "برای ارسال، یک مدل انتخاب کنید."
+                  : props.mode === "compare" && selected.length < 2
+                    ? "برای مقایسه دست‌کم دو مدل انتخاب کنید."
+                    : "ارسال پیام"
+              }
               aria-label={selected.length > 1 ? "مقایسهٔ پاسخ‌ها" : "ارسال پیام"}
             >
               <ArrowUp />
@@ -436,67 +470,6 @@ export function ChatComposer(
           )}
         </div>
       </form>
-      <small
-        id="image-hint"
-        className={compatible ? "image-hint" : "image-warning"}
-        role={!compatible ? "alert" : undefined}
-      >
-        {!vision ? (
-          <>
-            <ImageOff />
-            {reason} {!compatible && "مدل را تغییر دهید یا تصاویر را حذف کنید."}
-          </>
-        ) : props.uploads.length ? (
-          <>
-            <ShieldCheck />
-            با ارسال پیام، تصاویر برای سرویس مدل‌های انتخابی فرستاده می‌شوند.
-          </>
-        ) : (
-          <>
-            پیش از بارگذاری مشخصات بیمار را بپوشانید. JPEG، PNG یا WebP · حداکثر{" "}
-            {number(props.limits.count)} تصویر، هرکدام تا{" "}
-            {number(props.limits.bytes / 1048576)} مگابایت
-          </>
-        )}
-      </small>
-      {selected.map((id) => {
-        const m = models.find((model) => model.id === id);
-        const profile = m && profiles.find((p) => matchesCheckpoint(p, m));
-        return (
-          profile && (
-            <a
-              key={id}
-              href={"/medical-models/" + profile.slug}
-              className="profile-link"
-            >
-              <BookOpen />
-              شناسنامهٔ <bdi>{profile.name}</bdi>
-            </a>
-          )
-        );
-      })}
-      <div className="composer-note">
-        {props.exhausted
-          ? "اعتبار آزاد برای مدل انتخابی کافی نیست."
-          : !models.length && !props.modelsLoading
-            ? "به هیچ مدل فعالی دسترسی ندارید. برای دریافت دسترسی با مدیر سامانه تماس بگیرید."
-            : processing
-              ? "پاسخ در حال دریافت است. می‌توانید گفتگوی دیگری را باز کنید."
-              : !reasoningReady
-                ? "تنظیمات استدلال مدل انتخابی را بررسی کنید."
-                : !selected.length && models.some((m) => m.pricing_blocked)
-                  ? "تعرفه شناور در دسترس نیست. مدل دیگری انتخاب کنید یا بعداً دوباره تلاش کنید."
-                  : !selected.length && models.length
-                    ? "برای ارسال، یک مدل انتخاب کنید."
-                    : props.mode === "compare" && selected.length < 2
-                      ? "برای مقایسه دست‌کم دو مدل انتخاب کنید."
-                      : ""}
-        <span>
-          {prompt.length > 10000
-            ? number(prompt.length) + " / ۱۲٬۰۰۰"
-            : !touch && "Shift + Enter برای خط جدید"}
-        </span>
-      </div>
       {picker && !processing && (
         <ModelSelector {...props} close={() => setPicker(false)} />
       )}

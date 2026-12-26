@@ -2,14 +2,14 @@
   "id": "alpacare",
   "slug": "alpacare",
   "name": "AlpaCare",
-  "developer": "گروه پژوهشی AlpaCare",
+  "developer": "UC Santa Barbara",
   "releaseYear": 2023,
   "aliases": [
     "آلپاکر",
     "آلپا کر"
   ],
   "description": {
-    "fa": "خانواده‌ای از مدل‌های پزشکی که با مجموعه‌ای از دستورها و پاسخ‌های پزشکی برای پیروی از درخواست کاربر تنظیم شده‌اند."
+    "fa": "این خانواده اجرای دستورهای پزشکی را با حدود ۵۲ هزار نمونه از MedInstruct می‌آموزد. پژوهشگران برای ساخت داده از نمونه‌های اولیهٔ طراحی‌شده توسط متخصصان استفاده کرده‌اند."
   },
   "category": [
     "مدل مولد"
@@ -29,15 +29,22 @@
     "AlpaCare-LLaMA 7B / 13B",
     "AlpaCare-LLaMA 2 7B / 13B"
   ],
-  "baseModel": "LLaMA / LLaMA 2",
+  "baseModel": "LLaMA / Llama 2",
   "trainingData": [
     "MedInstruct-52k"
   ],
   "trainingMethods": [
-    "تنظیم نظارت‌شده با دستورهای پزشکی"
+    "تنظیم دستوری نظارت‌شده"
   ],
   "clinicalApplications": [
     "پاسخ به پرسش‌های پزشکی"
   ],
-  "license": "CC BY-NC 4.0 برای تغییرات وزن (weight diff)"
+  "license": "CC BY-NC 4.0 برای تغییرات وزن (weight diff)",
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "limitations": [
+    "شرایط استفاده از وزن‌های اصلاحی به نسخه و مجوز مدل پایه وابسته است."
+  ]
 }

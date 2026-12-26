@@ -1,0 +1,44 @@
+{
+  "id": "medfound",
+  "slug": "medfound",
+  "name": "MedFound",
+  "developer": "Peking University و China Three Gorges University",
+  "description": {
+    "fa": "برای پژوهش دربارهٔ تشخیص افتراقی از داده‌های پروندهٔ الکترونیک سلامت و بازخورد متخصصان استفاده می‌کند. مدل اصلی مقاله ۱۷۶ میلیارد پارامتر دارد."
+  },
+  "supportedLanguages": [
+    "چینی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "176B"
+  ],
+  "releaseYear": 2025,
+  "baseModel": "BLOOM برای نسخهٔ 176B",
+  "trainingMethods": [
+    "پیش‌آموزش پزشکی و تنظیم تشخیصی"
+  ],
+  "architecture": "BLOOM-based Transformer (176B)",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "نسخه‌های کوچک‌تر با مدل اصلی مقاله یکسان نیستند. شرایط استفاده در فراداده و متن کارت مدل تفاوت دارد."
+  ],
+  "trainingData": [
+    "حدود ۸٫۷ میلیون پروندهٔ الکترونیک سلامت"
+  ],
+  "capabilities": [
+    "بررسی تشخیص افتراقی"
+  ],
+  "links": {
+    "paper": "https://doi.org/10.1038/s41591-024-03416-6",
+    "github": "https://github.com/medfound/medfound",
+    "huggingface": "https://huggingface.co/medicalai/MedFound-176B"
+  }
+}

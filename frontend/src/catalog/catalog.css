@@ -2,11 +2,11 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .catalog-heading h1 {
   line-height: 1.5;
-  font-size: clamp(22px, 2.4vw, 32px);
+  font-size: clamp(20px, 2cqw, 25px);
   font-weight: 720;
 }
 .catalog-tools {
@@ -177,20 +177,6 @@
   margin: 8px 0 16px;
   color: var(--muted);
 }
-.catalog-crumbs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.catalog-crumbs a {
-  color: inherit;
-}
-.catalog-crumbs svg {
-  width: 15px;
-}
 .back-models {
   width: fit-content;
   margin: 10px 0 15px;
@@ -318,8 +304,7 @@
   .portal-sidebar,
   .portal-bar,
   .back-models,
-  .model-banner button,
-  .catalog-crumbs {
+  .model-banner button {
     display: none;
   }
   .medical-portal .portal-content {
@@ -336,11 +321,16 @@
   background: linear-gradient(125deg, var(--wash), var(--surface) 72%);
   border: 1px solid var(--line);
   border-radius: var(--round-lg);
+}
+.catalog-heading {
+  padding: 12px clamp(16px, 2cqw, 28px);
+}
+.model-banner {
   padding: clamp(18px, 2.4cqw, 38px);
   min-height: 130px;
 }
 .catalog-heading .helix {
-  width: min(36%, 360px);
+  width: min(26%, 210px);
   height: auto;
   margin-inline-start: auto;
   transform: rotate(-9deg);
@@ -501,9 +491,6 @@
   .model-grid:not(.medical-list) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .catalog-heading .helix {
-    width: 26%;
-  }
   .model-card .model-card-top {
     flex-wrap: wrap;
   }
@@ -528,7 +515,6 @@
   }
   .catalog-heading {
     margin-bottom: 14px;
-    min-height: unset;
     display: block;
   }
   .catalog-heading .helix,

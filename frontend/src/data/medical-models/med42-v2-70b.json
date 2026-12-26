@@ -1,0 +1,85 @@
+{
+  "id": "med42-v2-70b",
+  "slug": "med42-v2-70b",
+  "name": "Med42-v2-70B",
+  "developer": "M42 Health AI Team",
+  "description": {
+    "fa": "مدل متنی نسل دوم Med42 برای اجرای دستورهای بالینی و پاسخ به پرسش‌های پزشکی است. نسخهٔ ۷۰ میلیاردی پنجرهٔ زمینهٔ ۸۱۹۲ توکنی دارد."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Meta Llama-3-70B-Instruct",
+  "trainingMethods": [
+    "تنظیم نظارت‌شده و DPO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "license": "Meta Llama 3 Community License",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "نسخهٔ نخست مبتنی بر Llama 2 است و نتایج آن به نسخهٔ دوم قابل تعمیم نیست."
+  ],
+  "versions": [
+    "Llama3-Med42-70B"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2408.06142",
+    "github": "https://github.com/m42-health/med42",
+    "huggingface": "https://huggingface.co/m42-health/Llama3-Med42-70B"
+  },
+  "references": [
+    {
+      "title": "Llama3-Med42-8B",
+      "url": "https://huggingface.co/m42-health/Llama3-Med42-8B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "79.10%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "73.20%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "78.80%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    },
+    {
+      "dataset": "MMLU Medical",
+      "score": "87.10%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    },
+    {
+      "dataset": "MMLU-Pro",
+      "score": "64.40%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    },
+    {
+      "dataset": "USMLE",
+      "score": "83.80%",
+      "context": "Med42-v2-70B",
+      "source": "https://arxiv.org/abs/2408.06142"
+    }
+  ]
+}

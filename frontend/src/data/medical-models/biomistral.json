@@ -2,13 +2,13 @@
   "id": "biomistral",
   "slug": "biomistral",
   "name": "BioMistral",
-  "developer": "تیم BioMistral",
+  "developer": "Avignon Université، Nantes Université، CHU Nantes و Zenidoc",
   "releaseYear": 2024,
   "aliases": [
     "بایومیسترال"
   ],
   "description": {
-    "fa": "مدل هفت‌میلیاردپارامتری بر پایهٔ Mistral که با متن مقالات دسترسی‌آزاد PubMed Central پیش‌آموزش تکمیلی دیده است."
+    "fa": "مدلی متنی است که با ادامهٔ پیش‌آموزش روی مقالات زیست‌پزشکی تخصصی شده است. در کنار نسخهٔ پایه، نسخه‌هایی با روش‌های مختلف ادغام وزن‌ها عرضه شده‌اند."
   },
   "category": [
     "مدل مولد"
@@ -28,5 +28,85 @@
   ],
   "clinicalApplications": [
     "پاسخ به پرسش‌های پزشکی"
+  ],
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "license": "Apache 2.0",
+  "limitations": [
+    "زبان غالب داده‌های آموزشی انگلیسی است و ارزیابی چندزبانه به معنای کیفیت یکسان در همهٔ زبان‌ها نیست."
+  ],
+  "versions": [
+    "BioMistral-7B",
+    "DARE",
+    "TIES",
+    "SLERP"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "44.4%",
+      "context": "Few-shot",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "50.6%",
+      "context": "پس از SFT اختصاصی آزمون",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "MedQA 5-options",
+      "score": "37.4%",
+      "context": "Few-shot",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "MedQA 5-options",
+      "score": "42.8%",
+      "context": "پس از SFT اختصاصی آزمون",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "43.9%",
+      "context": "Few-shot",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "48.1%",
+      "context": "پس از SFT اختصاصی آزمون",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "37.6%",
+      "context": "Few-shot",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "77.5%",
+      "context": "پس از SFT اختصاصی آزمون",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "Clinical Knowledge",
+      "score": "60.9%",
+      "context": "Few-shot",
+      "source": "https://arxiv.org/abs/2402.10373"
+    },
+    {
+      "dataset": "Clinical Knowledge",
+      "score": "59.9%",
+      "context": "پس از SFT اختصاصی آزمون",
+      "source": "https://arxiv.org/abs/2402.10373"
+    }
   ]
 }

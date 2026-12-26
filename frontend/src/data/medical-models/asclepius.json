@@ -1,0 +1,64 @@
+{
+  "id": "asclepius",
+  "slug": "asclepius",
+  "name": "Asclepius",
+  "developer": "KAIST و همکاران",
+  "description": {
+    "fa": "برای پردازش یادداشت‌های بالینی از داده‌های مصنوعی برگرفته از شرح‌حال‌های PMC-Patients استفاده می‌کند. شناسایی موجودیت‌ها و بسط اختصارات از وظایف این مدل‌اند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "13B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "LLaMA، Llama 3 و Mistral",
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش و تنظیم دستوری"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پردازش یادداشت بالینی"
+  ],
+  "limitations": [
+    "نسخهٔ Asclepius-R با داده‌های واقعی MIMIC-III آموزش دیده و با نسخهٔ مبتنی بر متن مصنوعی تفاوت دارد."
+  ],
+  "trainingData": [
+    "PMC-Patients",
+    "یادداشت‌های مصنوعی Asclepius"
+  ],
+  "versions": [
+    "Asclepius-7B",
+    "Asclepius-13B",
+    "Asclepius-R",
+    "Asclepius-Llama3-8B",
+    "Asclepius-Mistral-7B-v0.3"
+  ],
+  "capabilities": [
+    "شناسایی موجودیت‌ها",
+    "بسط اختصارات پزشکی"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://aclanthology.org/2024.findings-acl.305/",
+    "github": "https://github.com/starmpcc/Asclepius",
+    "huggingface": "https://huggingface.co/starmpcc/Asclepius-7B"
+  },
+  "references": [
+    {
+      "title": "asclepius",
+      "url": "https://physionet.org/content/asclepius/"
+    },
+    {
+      "title": "Asclepius-Llama3-8B",
+      "url": "https://huggingface.co/starmpcc/Asclepius-Llama3-8B"
+    }
+  ]
+}

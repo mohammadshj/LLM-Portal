@@ -1,0 +1,113 @@
+{
+  "id": "meerkat",
+  "slug": "meerkat",
+  "name": "Meerkat",
+  "developer": "DMIS Lab، Korea University",
+  "description": {
+    "fa": "برای پاسخ به پرسش‌های پزشکی و توضیح گام‌های استدلال در سناریوهای بالینی آموزش دیده است. نسخه‌های مختلف آن دو خانوادهٔ مدل پایه را پوشش می‌دهند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Mistral-7B / Llama 3",
+  "trainingMethods": [
+    "تنظیم دستوری"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "مجوز و نتایج ارزیابی باید برای هر نسخه جداگانه بررسی شوند."
+  ],
+  "trainingData": [
+    "Meerkat Instructions"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://www.nature.com/articles/s41746-025-01653-8",
+    "huggingface": "https://huggingface.co/dmis-lab/meerkat-7b-v1.0"
+  },
+  "references": [
+    {
+      "title": "llama-3-meerkat-8b-v1.0",
+      "url": "https://huggingface.co/dmis-lab/llama-3-meerkat-8b-v1.0"
+    },
+    {
+      "title": "llama-3-meerkat-70b-v1.0",
+      "url": "https://huggingface.co/dmis-lab/llama-3-meerkat-70b-v1.0"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "71.2%",
+      "context": "Meerkat-7B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "74.2%",
+      "context": "Meerkat-8B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "USMLE Sample Test",
+      "score": "70.1%",
+      "context": "Meerkat-7B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "USMLE Sample Test",
+      "score": "73.8%",
+      "context": "Meerkat-8B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "Medbullets-4",
+      "score": "60.5%",
+      "context": "Meerkat-7B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "Medbullets-4",
+      "score": "59.7%",
+      "context": "Meerkat-8B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "Medbullets-5",
+      "score": "52.8%",
+      "context": "Meerkat-7B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "Medbullets-5",
+      "score": "55.2%",
+      "context": "Meerkat-8B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "61.5%",
+      "context": "Meerkat-7B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "62.7%",
+      "context": "Meerkat-8B",
+      "source": "https://www.nature.com/articles/s41746-025-01653-8"
+    }
+  ]
+}

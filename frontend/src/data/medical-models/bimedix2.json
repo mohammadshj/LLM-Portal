@@ -1,0 +1,64 @@
+{
+  "id": "bimedix2",
+  "slug": "bimedix2",
+  "name": "BiMediX2",
+  "developer": "MBZUAI",
+  "description": {
+    "fa": "مدلی برای پاسخ‌گویی متنی به پرسش‌های مرتبط با تصاویر پزشکی از جمله سی‌تی، ام‌آرآی و رادیوگرافی است. نسخهٔ 8B-Bi برای عربی و انگلیسی طراحی شده است."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "عربی"
+  ],
+  "parameters": [
+    "4B",
+    "8B",
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Phi-3 Vision / Llama 3.1",
+  "trainingMethods": [
+    "تنظیم دستوری چندوجهی"
+  ],
+  "architecture": "Vision-Language Transformer",
+  "license": "CC BY-NC-SA 4.0",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "پشتیبانی عربی به همهٔ نسخه‌ها تعمیم‌پذیر نیست."
+  ],
+  "versions": [
+    "4B",
+    "8B",
+    "8B-Bi",
+    "70B"
+  ],
+  "capabilities": [
+    "تحلیل CT، MRI و رادیوگرافی"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://aclanthology.org/2025.findings-emnlp.756/",
+    "github": "https://github.com/mbzuai-oryx/BiMediX2",
+    "huggingface": "https://huggingface.co/MBZUAI/BiMediX2-8B-Bi"
+  },
+  "references": [
+    {
+      "title": "BiMediX2-8B",
+      "url": "https://huggingface.co/MBZUAI/BiMediX2-8B"
+    },
+    {
+      "title": "BiMediX2-4B",
+      "url": "https://huggingface.co/MBZUAI/BiMediX2-4B"
+    },
+    {
+      "title": "BiMediX2-70B",
+      "url": "https://huggingface.co/MBZUAI/BiMediX2-70B"
+    }
+  ]
+}

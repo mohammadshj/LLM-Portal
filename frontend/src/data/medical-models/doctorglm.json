@@ -1,0 +1,41 @@
+{
+  "id": "doctorglm",
+  "slug": "doctorglm",
+  "name": "DoctorGLM",
+  "developer": "ShanghaiTech و Shanghai Jiao Tong University",
+  "description": {
+    "fa": "برای گفت‌وگوی پزشکی به زبان چینی ساخته شده است. با تنظیم بخش کوچکی از پارامترهای ChatGLM، هزینهٔ آموزش تخصصی را کاهش می‌دهد."
+  },
+  "supportedLanguages": [
+    "چینی"
+  ],
+  "parameters": [
+    "6.2B"
+  ],
+  "releaseYear": 2023,
+  "baseModel": "ChatGLM-6B",
+  "trainingMethods": [
+    "LoRA و P-Tuning v2"
+  ],
+  "architecture": "GLM Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دریافت از مخزن پروژه",
+  "clinicalApplications": [
+    "گفت‌وگوی پزشکی"
+  ],
+  "limitations": [
+    "طول زمینهٔ معمول مدل پایه حدود ۲۰۴۸ توکن است."
+  ],
+  "trainingData": [
+    "CMD",
+    "MedDialog"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2304.01097",
+    "github": "https://github.com/xionghonglin/DoctorGLM",
+    "website": "https://xionghonglin.github.io/DoctorGLM/"
+  }
+}

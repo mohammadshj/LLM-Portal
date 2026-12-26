@@ -6,22 +6,12 @@ import {
   type ReactNode,
   type MouseEvent,
 } from "react";
-import {
-  Activity,
-  ChartColumn,
-  ChevronLeft,
-  CircleUserRound,
-  Menu,
-  LogIn,
-  Search,
-} from "lucide-react";
+import { Activity, ChevronLeft, Menu, LogIn } from "lucide-react";
 import { Brand, Dialog, useMedia } from "./ui";
-import { ThemeToggle } from "./ThemeToggle";
 import { AccountMenu, type Session } from "./Sidebar";
 import { brand } from "./Brand";
 import { GlobalSidebar } from "./GlobalSidebar";
 import { stored, persist } from "./shellPreferences";
-import { SiteSearch } from "./landing/SiteSearch";
 
 import { models } from "./catalog/data";
 
@@ -42,8 +32,6 @@ function pageTitle(path: string) {
 export type ShellProps = {
   path: string;
   go: (to: string) => void;
-  theme: "dark" | "light";
-  toggle: () => void;
 };
 type Props = ShellProps & {
   session?: Session;
@@ -104,8 +92,6 @@ function InfoDialog({ title, close }: { title: string; close: () => void }) {
 export function AppShell({
   path,
   go,
-  theme,
-  toggle,
   session,
   title,
   processing,
@@ -115,9 +101,7 @@ export function AppShell({
 }: Props) {
   const [guestRail, rail] = useState(() => stored("portal-rail"));
   const [drawer, open] = useState(false),
-    [account, menu] = useState(false),
-    [notice, info] = useState(""),
-    [search, showSearch] = useState(false);
+    [notice, info] = useState("");
 
   const mobile = useMedia("(max-width: 900px)");
 
@@ -129,17 +113,13 @@ export function AppShell({
     document.title = page + " | " + brand.organization;
     open(false);
     info("");
-    menu(false);
-    showSearch(false);
   }, [path, page]);
   useEffect(() => {
     if (!mobile) open(false);
   }, [mobile]);
   function navigate(href: string) {
     open(false);
-    showSearch(false);
     info("");
-    menu(false);
     go(href);
   }
   function intercept(event: MouseEvent) {
@@ -175,7 +155,6 @@ export function AppShell({
   }
   function show(title: string) {
     open(false);
-    showSearch(false);
     info(title);
   }
   const sidebar = (
@@ -187,8 +166,6 @@ export function AppShell({
       toggleRail={toggleRail}
       navigate={navigate}
       show={show}
-      closeDrawer={() => open(false)}
-      showAccount={() => menu(true)}
     />
   );
   return (
@@ -204,7 +181,7 @@ export function AppShell({
         ? drawer && (
             <Dialog
               drawer
-              title={chat ? "گفتگوهای من" : "منوی پورتال"}
+              title="منوی پورتال"
               onClose={() => open(false)}
             >
               {sidebar}
@@ -214,17 +191,12 @@ export function AppShell({
       <div className="workspace">
         <GlobalHeader
           path={path}
-          theme={theme}
-          toggle={toggle}
           go={navigate}
           session={session}
           title={heading}
           processing={processing}
           mobile={mobile}
-          showAccount={() => menu(true)}
           showDrawer={() => open(true)}
-          showSearch={() => showSearch(true)}
-          show={show}
         />
         {!chat && (
           <Suspense
@@ -248,94 +220,66 @@ export function AppShell({
         {children}
       </div>
       {notice && <InfoDialog title={notice} close={() => info("")} />}
-      {search && (
-        <Dialog title="جستجو در سایت" onClose={() => showSearch(false)}>
-          <div className="search-dialog">
-            <SiteSearch go={navigate} notice={show} />
-          </div>
-        </Dialog>
-      )}
-      {account && session && (
-        <AccountMenu
-          {...session}
-          close={() => menu(false)}
-          onSettings={() => navigate("/settings/")}
-          onReport={() => {
-            session.onReport();
-            navigate("/chat");
-          }}
-        />
-      )}
     </div>
   );
 }
 
 function GlobalHeader({
   path,
-  theme,
-  toggle,
-  go: navigate,
+  go,
   session,
   title: heading,
   processing,
   mobile,
-  showAccount,
   showDrawer,
-  showSearch,
-  show,
 }: ShellProps &
   Pick<Props, "session" | "title" | "processing"> & {
     mobile: boolean;
-    showAccount: () => void;
     showDrawer: () => void;
-    showSearch: () => void;
-    show: (title: string) => void;
   }) {
-  const small = useMedia("(max-width: 650px)");
   const chat = path === "/chat";
-  function accountButton() {
-    return session ? (
-      <button
-        className="icon shell-avatar"
-        aria-haspopup="dialog"
-        aria-label="منوی حساب کاربری"
-        title={session.user.username}
-        onClick={showAccount}
-      >
-        <CircleUserRound />
-      </button>
-    ) : (
-      <a className="button account-link" aria-label="ورود به حساب" href="/chat">
-        <LogIn />
-        <bdi>ورود به حساب</bdi>
-      </a>
-    );
-  }
+  const detail = path.startsWith("/medical-models/");
   return (
     <header className="workspace-head portal-bar">
       {mobile && (
         <button
           className="icon"
-          aria-label={chat ? "باز کردن گفتگوها" : "باز کردن منوی پورتال"}
+          aria-label="باز کردن منوی پورتال"
           onClick={showDrawer}
         >
           <Menu />
         </button>
       )}
-      <div className="crumb">
-        {!small && (
+      <nav className="crumb" aria-label="مسیر صفحه">
+        <a href="/" aria-current={path === "/" ? "page" : undefined}>
+          {pageTitle("/")}
+        </a>
+        {(detail || path === "/medical-models") && (
           <>
-            <span>{chat ? "فضای کار" : brand.product}</span>
-            <ChevronLeft />
+            <ChevronLeft aria-hidden="true" />
+            <a
+              href={"/medical-models" + (detail ? location.search : "")}
+              aria-current={detail ? undefined : "page"}
+            >
+              {pageTitle("/medical-models")}
+            </a>
           </>
         )}
-        {chat ? (
-          <h1 dir="auto">{heading}</h1>
-        ) : (
-          <strong dir="auto">{heading}</strong>
+        {path !== "/" && path !== "/medical-models" && (
+          <>
+            <ChevronLeft aria-hidden="true" />
+            {chat ? (
+              <h1 dir="auto" aria-current="page">
+                {heading}
+              </h1>
+            ) : (
+              <strong dir="auto" aria-current="page">
+                {heading}
+              </strong>
+            )}
+          </>
         )}
-      </div>
-      {!small && !chat && <SiteSearch key={path} notice={show} go={navigate} />}
+      </nav>
       <div className="header-actions">
         {processing && (
           <span className="live-state">
@@ -343,32 +287,14 @@ function GlobalHeader({
             در حال پاسخ
           </span>
         )}
-        {(chat || small) && (
-          <button
-            className="icon"
-            aria-label="جستجو در سایت"
-            onClick={showSearch}
-          >
-            <Search />
-          </button>
-        )}
-        {chat && (
-          <button
-            className="icon"
-            onClick={session?.onReport}
-            aria-label="گزارش مصرف"
-            title="گزارش مصرف"
-          >
-            <ChartColumn />
-          </button>
-        )}
-        <ThemeToggle theme={theme} toggle={toggle} />
-        {!chat && session && !small && (
-          <a className="resume" href="/chat">
-            <bdi>{session.user.username}</bdi>
+        {session ? (
+          <AccountMenu key={path} session={session} navigate={go} />
+        ) : (
+          <a className="button account-link" aria-label="ورود به حساب" href="/chat">
+            <LogIn />
+            <bdi>ورود به حساب</bdi>
           </a>
         )}
-        {accountButton()}
       </div>
     </header>
   );

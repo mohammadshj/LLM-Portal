@@ -1,0 +1,44 @@
+{
+  "id": "huatuogpt-3",
+  "slug": "huatuogpt-3",
+  "name": "HuatuoGPT-3",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "در نسل سوم، روش OnePO برای سازگار کردن مدل با مسائل استدلالی و گفت‌وگوهای پزشکی به کار رفته است. مدل هنگام پاسخ از حالت استدلال استفاده می‌کند."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "چینی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "9B",
+    "27B"
+  ],
+  "releaseYear": 2026,
+  "baseModel": "Qwen و Pangu، بسته به نسخه",
+  "trainingMethods": [
+    "یادگیری تقویتی OnePO"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "نتایج نسخه‌های ۹ و ۲۷ میلیاردی را باید جداگانه بررسی کرد."
+  ],
+  "trainingData": [
+    "OnePO-Medical-20K"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2610.05966",
+    "github": "https://github.com/FreedomIntelligence/HuatuoGPT-3",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/HuatuoGPT-3-9B"
+  }
+}

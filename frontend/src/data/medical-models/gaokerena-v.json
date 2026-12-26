@@ -1,0 +1,44 @@
+{
+  "id": "gaokerena-v",
+  "slug": "gaokerena-v",
+  "name": "Gaokerena-V",
+  "developer": "Mehrdad Ghassabi و همکاران",
+  "description": {
+    "fa": "متون پزشکی فارسی و گفت‌وگوهای پالایش‌شدهٔ پزشک و بیمار را برای آموزش پاسخ‌گویی به پرسش‌های سلامت ترکیب می‌کند. مخزن این پروژه در دسامبر ۲۰۲۴ ایجاد شد."
+  },
+  "supportedLanguages": [
+    "فارسی"
+  ],
+  "parameters": [
+    "8B"
+  ],
+  "baseModel": "Aya-Expanse-8B",
+  "trainingMethods": [
+    "تنظیم دامنهٔ پزشکی و تنظیم دستوری"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "آداپتور منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "نسخهٔ ۱٫۰ به صورت آداپتور منتشر شده و برای پردازش تصویر طراحی نشده است."
+  ],
+  "trainingData": [
+    "پیکرهٔ پزشکی فارسی",
+    "MF3QA"
+  ],
+  "aliases": [
+    "گائوکرنا"
+  ],
+  "versions": [
+    "V 1.0"
+  ],
+  "links": {
+    "github": "https://github.com/Mehrdadghassabi/Gaokerena-V",
+    "huggingface": "https://huggingface.co/gaokerena/gaokerena-v1.0"
+  }
+}

@@ -38,20 +38,16 @@ const UsageReport = lazy(() =>
 );
 
 export function Workspace({
-  theme,
   themeChoice,
   selectTheme,
-  toggle,
   initialUser,
   visible,
   path,
   go,
   onLogout,
 }: {
-  theme: "light" | "dark";
   themeChoice: "light" | "dark" | "system";
   selectTheme: (v: "light" | "dark" | "system") => void;
-  toggle: () => void;
   initialUser: User;
   visible: boolean;
   path: string;
@@ -302,8 +298,6 @@ export function Workspace({
       <AppShell
         path={path}
         go={go}
-        theme={theme}
-        toggle={toggle}
         collapsed={collapsed}
         onCollapse={setCollapsed}
         title={report ? "گزارش مصرف" : active?.title || "گفتگوی تازه"}

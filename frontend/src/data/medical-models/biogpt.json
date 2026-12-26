@@ -6,16 +6,19 @@
   "releaseYear": 2022,
   "aliases": [
     "بایو جی پی تی",
-    "مایکروسافت"
+    "مایکروسافت",
+    "Biomedical Generative Pre-trained Transformer"
   ],
   "description": {
-    "fa": "مدل مولد برای استخراج اطلاعات از متون زیست‌پزشکی و تولید متن در همین حوزه."
+    "fa": "مدل مولدی برای استخراج روابط و تولید متن زیست‌پزشکی است. نسخهٔ پایه با حدود ۱۵ میلیون چکیدهٔ PubMed آموزش دیده و ۳۴۷ میلیون پارامتر دارد."
   },
   "category": [
     "مدل مولد"
   ],
   "accessType": "وزن‌های منتشرشده",
-  "parameters": [],
+  "parameters": [
+    "347M"
+  ],
   "links": {
     "github": "https://github.com/microsoft/BioGPT",
     "huggingface": "https://huggingface.co/microsoft/biogpt",
@@ -29,5 +32,25 @@
     "استخراج روابط زیست‌پزشکی",
     "پاسخ به پرسش‌های پزشکی"
   ],
-  "logo": "/medical/logos/microsoft.png"
+  "logo": "/medical/logos/microsoft.png",
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "baseModel": "GPT-2 Medium با واژگان تخصصی",
+  "trainingMethods": [
+    "مدل‌سازی علّی زبان"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "limitations": [
+    "مجوز کد مخزن را نمی‌توان به همهٔ وزن‌های پیش‌آموزش‌دیده تعمیم داد."
+  ],
+  "trainingData": [
+    "چکیده‌های PubMed"
+  ],
+  "references": [
+    {
+      "title": "BioGPT-Large",
+      "url": "https://huggingface.co/microsoft/BioGPT-Large"
+    }
+  ]
 }

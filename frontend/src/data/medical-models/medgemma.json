@@ -1,0 +1,54 @@
+{
+  "id": "medgemma",
+  "slug": "medgemma",
+  "name": "MedGemma",
+  "developer": "Google",
+  "description": {
+    "fa": "نسخهٔ چندوجهی چهار میلیاردی این خانواده برای تحلیل تصویر و متن پزشکی از رمزگذار SigLIP استفاده می‌کند. از کاربردهای پژوهشی آن می‌توان به خلاصه‌سازی اسناد و پاسخ‌گویی تصویری اشاره کرد."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "4B"
+  ],
+  "releaseYear": 2025,
+  "releaseDate": "2025-05-20",
+  "baseModel": "Gemma 3",
+  "trainingMethods": [
+    "آموزش تکمیلی پزشکی و تنظیم دستوری"
+  ],
+  "architecture": "Gemma 3 + SigLIP",
+  "license": "Health AI Developer Foundations",
+  "logo": "/medical/logos/google.png",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "دسترسی مشروط",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "همهٔ داده‌های آموزش در دسترس عمومی نیستند و قابلیت‌های هر نسخه باید جداگانه ارزیابی شود."
+  ],
+  "trainingData": [
+    "مقالات پزشکی",
+    "تصاویر رادیولوژی، پوست و بافت‌شناسی"
+  ],
+  "aliases": [
+    "گوگل",
+    "مدجما",
+    "مد جما"
+  ],
+  "versions": [
+    "MedGemma 4B",
+    "MedGemma 1.5"
+  ],
+  "capabilities": [
+    "خلاصه‌سازی اسناد بالینی",
+    "استخراج اطلاعات"
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/google/medgemma-4b-it"
+  }
+}

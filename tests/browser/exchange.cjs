@@ -29,6 +29,7 @@ async function run() {
       .fill(env.PROVIDER_TEST_PASSWORD);
     await p.locator("form button.primary").click();
     await p.locator("#prompt").waitFor();
+    await p.locator(".account-trigger").click();
     await button("تنظیمات").click();
     await p.getByRole("link", { name: "مدیریت نرخ ارز" }).click();
     await field("toman").fill("150000");

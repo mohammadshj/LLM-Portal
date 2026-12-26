@@ -84,7 +84,6 @@ body,
     .modal[open],
     .toast,
     .adm-toast,
-    .search-results,
     .adm-body,
     .portal-content,
     .hero,
@@ -364,12 +363,14 @@ body,
   min-height: 40px;
   border-radius: var(--radius);
 }
-.composer-area .profile-link {
+.selected-model {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  padding: 5px 9px;
+  min-width: 0;
+}
+.selected-model .profile-link {
+  display: inline-flex;
+  padding: 7px;
   border-radius: var(--round-sm);
 }
 .profile-link:hover {
@@ -474,8 +475,16 @@ body,
     padding-inline: 7px;
     min-height: 40px;
   }
-  .chat-content .chip {
+  .chat-content .selected-model {
     flex: none;
+  }
+  .chat-content .selected-model:only-child {
+    max-width: 100%;
+  }
+  .chat-content .chip {
+    min-width: 0;
     min-height: 34px;
+    padding-inline: 5px;
+    gap: 4px;
   }
 }

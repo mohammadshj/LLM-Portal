@@ -1,0 +1,62 @@
+{
+  "id": "mediphi",
+  "slug": "mediphi",
+  "name": "MediPhi",
+  "developer": "Microsoft Healthcare & Life Sciences",
+  "description": {
+    "fa": "پنج مدل تخصصی برای مقالات، پرونده‌های بالینی، دانشنامه‌ها، راهنماها و کدگذاری پزشکی در یک مدل تجمیع شده‌اند. نسخهٔ دستوری می‌تواند اطلاعات استخراج‌شده را به شکل JSON ارائه کند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "3.8B"
+  ],
+  "baseModel": "Phi-3.5-mini-instruct",
+  "trainingMethods": [
+    "ادغام مدل‌های تخصصی و تنظیم دستوری"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "logo": "/medical/logos/microsoft.png",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پردازش یادداشت بالینی"
+  ],
+  "limitations": [
+    "داده‌ها و ارزیابی گزارش‌شده بر متون انگلیسی تمرکز دارند."
+  ],
+  "trainingData": [
+    "PubMed",
+    "راهنماهای بالینی",
+    "کدهای پزشکی"
+  ],
+  "aliases": [
+    "مایکروسافت",
+    "مدی‌فای"
+  ],
+  "versions": [
+    "MediPhi-PubMed",
+    "MediPhi-Clinical",
+    "MediPhi-MedWiki",
+    "MediPhi-Guideline",
+    "MediPhi-MedCode",
+    "MediPhi",
+    "MediPhi-Instruct"
+  ],
+  "capabilities": [
+    "کدگذاری پزشکی",
+    "استخراج اطلاعات ساختاریافته"
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/microsoft/MediPhi-Instruct"
+  },
+  "references": [
+    {
+      "title": "MediPhi",
+      "url": "https://huggingface.co/microsoft/MediPhi"
+    }
+  ]
+}

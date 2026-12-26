@@ -1,0 +1,42 @@
+{
+  "id": "xunfei-spark-medical-llm",
+  "slug": "xunfei-spark-medical-llm",
+  "name": "Xunfei Spark Medical LLM",
+  "developer": "Xunfei Healthcare / iFLYTEK",
+  "description": {
+    "fa": "خانواده‌ای از سامانه‌های پزشکی برای تحلیل پرونده و استدلال است. تمرکز نسخهٔ X2 بر متن و نسخه‌های V3.5 و V3.7 بر تعامل چندوجهی و تحلیل ترکیبی داده‌های پزشکی است."
+  },
+  "supportedLanguages": [
+    "چینی"
+  ],
+  "parameters": [],
+  "releaseYear": 2026,
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "API تجاری",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "دسترسی از طریق سرویس تجاری است و وزن‌های مدل برای اجرای مستقل منتشر نشده‌اند."
+  ],
+  "aliases": [
+    "iFLYTEK",
+    "اسپارک"
+  ],
+  "versions": [
+    "Spark Medical X2",
+    "Spark Medical V3.5",
+    "Spark Medical V3.7"
+  ],
+  "links": {
+    "website": "https://www.xfyun.cn"
+  },
+  "references": [
+    {
+      "title": "مستندات HTTP",
+      "url": "https://www.xfyun.cn/doc/spark/HTTP%E8%B0%83%E7%94%A8%E6%96%87%E6%A1%A3.html"
+    }
+  ]
+}

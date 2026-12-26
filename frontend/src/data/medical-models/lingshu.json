@@ -1,0 +1,108 @@
+{
+  "id": "lingshu",
+  "slug": "lingshu",
+  "name": "Lingshu",
+  "developer": "Alibaba DAMO Academy و LASA",
+  "description": {
+    "fa": "خانواده‌ای برای تحلیل هم‌زمان تصویر و متن پزشکی است. نسخه‌های ۷ و ۳۲ میلیاردی بر پایهٔ Qwen2.5-VL و نسخهٔ Lingshu-I بر پایهٔ InternVL3 ساخته شده‌اند."
+  },
+  "supportedLanguages": [
+    "انگلیسی",
+    "چینی"
+  ],
+  "parameters": [
+    "7B",
+    "8B",
+    "32B"
+  ],
+  "releaseYear": 2025,
+  "baseModel": "Qwen2.5-VL / InternVL3",
+  "trainingMethods": [
+    "آموزش چندمرحله‌ای پزشکی"
+  ],
+  "architecture": "Vision-Language Transformer",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پرسش و پاسخ تصویری"
+  ],
+  "limitations": [
+    "ارزیابی Lingshu-I باید مستقل از دو نسخهٔ مبتنی بر Qwen انجام شود."
+  ],
+  "trainingData": [
+    "داده‌های تصویری و متنی پزشکی انگلیسی و چینی"
+  ],
+  "versions": [
+    "Lingshu-7B",
+    "Lingshu-32B",
+    "Lingshu-I-8B"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2506.07044",
+    "huggingface": "https://huggingface.co/lingshu-medical-mllm/Lingshu-7B",
+    "website": "https://alibaba-damo-academy.github.io/lingshu/"
+  },
+  "references": [
+    {
+      "title": "Lingshu-32B",
+      "url": "https://huggingface.co/lingshu-medical-mllm/Lingshu-32B"
+    },
+    {
+      "title": "Lingshu-I-8B",
+      "url": "https://huggingface.co/lingshu-medical-mllm/Lingshu-I-8B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "63.3%",
+      "context": "Lingshu-7B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-7B"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "74.7%",
+      "context": "Lingshu-32B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-32B"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "55.9%",
+      "context": "Lingshu-7B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-7B"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "66.1%",
+      "context": "Lingshu-32B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-32B"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "76.6%",
+      "context": "Lingshu-7B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-7B"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "77.8%",
+      "context": "Lingshu-32B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-32B"
+    },
+    {
+      "dataset": "MMLU-Med",
+      "score": "74.5%",
+      "context": "Lingshu-7B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-7B"
+    },
+    {
+      "dataset": "MMLU-Med",
+      "score": "84.7%",
+      "context": "Lingshu-32B",
+      "source": "https://huggingface.co/lingshu-medical-mllm/Lingshu-32B"
+    }
+  ]
+}

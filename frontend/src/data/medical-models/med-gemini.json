@@ -2,7 +2,7 @@
   "id": "med-gemini",
   "slug": "med-gemini",
   "name": "Med-Gemini",
-  "developer": "Google Research / Google DeepMind",
+  "developer": "Google Research و Google DeepMind",
   "releaseYear": 2024,
   "aliases": [
     "مد جمینای",
@@ -10,7 +10,7 @@
     "دیپ مایند"
   ],
   "description": {
-    "fa": "خانواده‌ای پژوهشی از مدل‌های چندوجهی مبتنی بر Gemini برای مطالعهٔ استدلال پزشکی و تحلیل اطلاعات بالینی."
+    "fa": "مجموعه‌ای از مدل‌های پژوهشی برای استدلال بالینی، خلاصه‌سازی متون و تحلیل تصاویر پزشکی است. نسخهٔ سه‌بعدی برای بررسی تصاویر حجمی سی‌تی توسعه یافته است."
   },
   "category": [
     "چندوجهی"
@@ -20,10 +20,35 @@
   "links": {
     "paper": "https://arxiv.org/abs/2404.18416"
   },
-  "baseModel": "Gemini",
+  "baseModel": "Gemini 1.0 و Gemini 1.5",
   "clinicalApplications": [
     "پاسخ به پرسش‌های پزشکی",
-    "تحلیل چندوجهی داده‌های پزشکی"
+    "تحلیل چندوجهی داده‌های پزشکی",
+    "استدلال بالینی"
   ],
-  "logo": "/medical/logos/google.png"
+  "logo": "/medical/logos/google.png",
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "releaseDate": "2024-04-29",
+  "architecture": "Gemini",
+  "limitations": [
+    "توانایی عمومی Gemini در زبان فارسی، شواهدی برای اعتبارسنجی بالینی فارسی این خانواده فراهم نمی‌کند."
+  ],
+  "versions": [
+    "Med-Gemini-L 1.0",
+    "Med-Gemini-M 1.0",
+    "Med-Gemini-M 1.5",
+    "Med-Gemini-3D"
+  ],
+  "capabilities": [
+    "خلاصه‌سازی متن",
+    "تحلیل تصاویر سه‌بعدی"
+  ],
+  "medicalSpecialties": [
+    "رادیولوژی",
+    "آسیب‌شناسی",
+    "پوست",
+    "چشم‌پزشکی"
+  ]
 }

@@ -91,7 +91,7 @@ function App() {
     }
   }, [requiresLogin, user]);
   if (!requiresLogin && !user)
-    return <AppShell path={screen} go={go} theme={theme} toggle={toggle} />;
+    return <AppShell path={screen} go={go} />;
   if (loading)
     return (
       <main className="login">
@@ -229,8 +229,6 @@ function App() {
             }
           >
             <Workspace
-              theme={theme}
-              toggle={toggle}
               themeChoice={choice}
               selectTheme={select}
               initialUser={user}

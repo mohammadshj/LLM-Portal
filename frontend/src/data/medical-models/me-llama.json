@@ -1,0 +1,95 @@
+{
+  "id": "me-llama",
+  "slug": "me-llama",
+  "name": "Me-LLaMA",
+  "developer": "Yale University، University of Florida و UTHealth",
+  "description": {
+    "fa": "در این خانواده، متون زیست‌پزشکی و بالینی در یک دورهٔ پیش‌آموزش با ۱۲۹ میلیارد توکن ترکیب شده‌اند. نسخه‌های گفت‌وگویی نیز برای پاسخ‌گویی تعاملی عرضه شده‌اند."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "13B",
+    "70B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Llama 2",
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش و تنظیم نظارت‌شده"
+  ],
+  "architecture": "Decoder-only Transformer",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "دسترسی مشروط",
+  "clinicalApplications": [
+    "پردازش یادداشت بالینی"
+  ],
+  "limitations": [
+    "دسترسی به بخش بالینی داده‌های MIMIC تابع شرایط جداگانه است."
+  ],
+  "trainingData": [
+    "متون زیست‌پزشکی و بالینی از جمله MIMIC"
+  ],
+  "versions": [
+    "13B",
+    "70B",
+    "13B-chat",
+    "70B-chat"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://www.nature.com/articles/s41746-025-01533-1",
+    "github": "https://github.com/BIDS-Xu-Lab/Me-LLaMA",
+    "website": "https://physionet.org/content/me-llama/1.0.0/"
+  },
+  "references": [
+    {
+      "title": "2402.12749",
+      "url": "https://arxiv.org/abs/2402.12749"
+    },
+    {
+      "title": "me-llama",
+      "url": "https://huggingface.co/collections/BIDS-Xu-Lab/me-llama"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "42.7%",
+      "context": "13B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "52.3%",
+      "context": "70B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "44.9%",
+      "context": "13B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "53.9%",
+      "context": "70B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "70.0%",
+      "context": "13B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "76.8%",
+      "context": "70B-chat · Zero-shot",
+      "source": "https://www.nature.com/articles/s41746-025-01533-1"
+    }
+  ]
+}

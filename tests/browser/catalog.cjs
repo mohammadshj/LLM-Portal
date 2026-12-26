@@ -50,8 +50,10 @@ const path = require("node:path");
       .locator(".portal-sidebar .brand")
       .getByText(brand.organization)
       .waitFor();
-    await page.getByRole("button", { name: "حالت تیره" }).click();
+    assert.equal(await page.locator(".portal-bar .theme-toggle").count(), 0);
     await page.locator('a.feature-card[href="/chat"]').click();
+    await page.locator(".login-card").getByRole("combobox").click();
+    await page.getByRole("option", { name: "تیره", exact: true }).click();
     await page.locator('html[data-theme="dark"] .login-card').waitFor();
     assert.ok((await page.title()).includes(brand.organization));
     assert.ok(!(await page.title()).includes("%PORTAL_"));
@@ -68,12 +70,17 @@ const path = require("node:path");
       await page.getByRole("dialog").getByText("به‌زودی").waitFor();
       await page.keyboard.press("Escape");
     }
-    await page
-      .getByRole("searchbox", { name: "جستجو در سایت" })
-      .fill("مدیترون");
-    await page.locator(".search-results a").first().click();
-    await page.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
-    await page.getByRole("link", { name: "بازگشت به فهرست مدل‌ها" }).click();
+    const crumbs = page.getByRole("navigation", { name: "مسیر صفحه" });
+    const homeLink = crumbs.getByRole("link", { name: "صفحه اصلی" });
+    const catalogLink = crumbs.getByRole("link", {
+      name: "مدل‌های زبانی پزشکی",
+    });
+    await page.locator('a.feature-card[href="/medical-models"]').click();
+    await visible(".model-card");
+    assert.equal(await catalogLink.getAttribute("aria-current"), "page");
+    await homeLink.click();
+    await visible(".medical-hero");
+    await page.goBack();
     await visible(".model-card");
     const count = await page.locator(".model-card").count();
     const search = page.getByRole("searchbox", {
@@ -81,18 +88,25 @@ const path = require("node:path");
     });
     await page.getByRole("button", { name: "نمای فهرست" }).click();
     assert.equal(new URL(page.url()).searchParams.get("view"), "list");
-    const globalSearch = page.getByRole("searchbox", { name: "جستجو در سایت" });
-    await globalSearch.fill("medical");
-    await globalSearch.press("Enter");
-    assert.equal(await search.inputValue(), "medical");
-    await page.goBack();
+    await search.fill("مدیترون");
+    await page.getByRole("heading", { name: "Meditron", exact: true }).click();
+    await page.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
+    assert.equal(
+      await crumbs.locator('[aria-current="page"]').innerText(),
+      "Meditron",
+    );
+    await catalogLink.click();
+    await visible(".model-card");
+    assert.equal(await search.inputValue(), "مدیترون");
     await page
       .locator('.view-switch [aria-pressed="true"][aria-label="نمای فهرست"]')
       .waitFor();
     await page.getByRole("button", { name: "نمای شبکه‌ای" }).click();
     await search.fill("مايكروسافت");
     await page.getByRole("heading", { name: "BioGPT", exact: true }).waitFor();
-    await page.locator(".model-card").first().click();
+    await page.locator(".model-card").filter({
+      has: page.getByRole("heading", { name: "BioGPT", exact: true }),
+    }).click();
     await page.reload();
     await page.getByRole("heading", { level: 1, name: "BioGPT" }).waitFor();
     await page.getByRole("link", { name: "بازگشت به فهرست مدل‌ها" }).click();
@@ -105,7 +119,12 @@ const path = require("node:path");
     await page.getByRole("combobox", { name: "تعداد پارامترها" }).click();
     await page.getByRole("option", { name: "70B", exact: true }).click();
     await page.getByRole("heading", { name: "Meditron" }).waitFor();
-    assert.equal(await page.locator(".model-card").count(), 1);
+    const filtered = page.locator(".model-card");
+    assert.ok((await filtered.count()) > 1);
+    assert.equal(
+      await filtered.filter({ hasText: "70B" }).count(),
+      await filtered.count(),
+    );
     await page.goto(base + "/medical-models/pmc-llama");
     await visible(".model-banner");
     assert.equal(await page.locator(".launch-chat").count(), 0);
@@ -138,6 +157,24 @@ const path = require("node:path");
             )
             .waitFor();
           await page.evaluate(() => document.fonts.ready);
+          assert.equal(
+            await page
+              .locator(".portal-bar input, .portal-bar [aria-label='جستجو در سایت']")
+              .count(),
+            0,
+          );
+          assert.ok(await homeLink.isVisible());
+          if (route !== "/") assert.ok(await catalogLink.isVisible());
+          if (route === "/medical-models") {
+            assert.ok(
+              await crumbs.evaluate((nav) =>
+                [...nav.querySelectorAll("a")].every(
+                  (a) => a.scrollWidth <= a.clientWidth,
+                ),
+              ),
+              "Clipped breadcrumb at " + width,
+            );
+          }
           assert.ok(
             await page.evaluate(
               () =>

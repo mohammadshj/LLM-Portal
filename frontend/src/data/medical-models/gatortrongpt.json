@@ -1,0 +1,49 @@
+{
+  "id": "gatortrongpt",
+  "slug": "gatortrongpt",
+  "name": "GatorTronGPT",
+  "developer": "University of Florida و NVIDIA",
+  "description": {
+    "fa": "دو مدل مولد مبتنی بر معماری GPT-3 هستند که روی ۲۷۷ میلیارد کلمه از یادداشت‌های بالینی و متون عمومی انگلیسی آموزش دیده‌اند. تولید یادداشت مصنوعی از کاربردهای این خانواده است."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "5B",
+    "20B"
+  ],
+  "trainingMethods": [
+    "مدل‌سازی خودبازگشتی زبان"
+  ],
+  "architecture": "GPT-3 Decoder-only",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "درخواست سازمانی",
+  "clinicalApplications": [
+    "تولید متن بالینی"
+  ],
+  "limitations": [
+    "دسترسی به وزن‌ها نیازمند درخواست سازمانی است و انتشار کد به معنای دسترسی آزاد به مدل نیست."
+  ],
+  "trainingData": [
+    "یادداشت‌های بالینی UF Health",
+    "متون عمومی انگلیسی"
+  ],
+  "aliases": [
+    "گیتورترون"
+  ],
+  "versions": [
+    "GatorTronGPT-5B",
+    "GatorTronGPT-20B"
+  ],
+  "capabilities": [
+    "تولید متن مصنوعی",
+    "استخراج روابط"
+  ],
+  "links": {
+    "github": "https://github.com/uf-hobi-informatics-lab/GatorTronGPT",
+    "website": "https://e-lucid.research.ufl.edu/product/gatortrongpt-model"
+  }
+}

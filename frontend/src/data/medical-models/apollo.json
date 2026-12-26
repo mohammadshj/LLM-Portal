@@ -1,0 +1,63 @@
+{
+  "id": "apollo",
+  "slug": "apollo",
+  "name": "Apollo",
+  "developer": "FreedomIntelligence و CUHK-Shenzhen",
+  "description": {
+    "fa": "خانواده‌ای برای پاسخ‌گویی چندزبانه به پرسش‌های پزشکی است. Apollo2 دامنهٔ زبان‌های کم‌منبع را گسترش می‌دهد و Apollo-MoE از ترکیب متخصص‌ها استفاده می‌کند."
+  },
+  "supportedLanguages": [
+    "چندزبانه"
+  ],
+  "parameters": [
+    "0.5B",
+    "1.8B",
+    "2B",
+    "6B",
+    "7B",
+    "9B",
+    "34B",
+    "72B"
+  ],
+  "releaseYear": 2024,
+  "baseModel": "Qwen، Gemma و Phi-3",
+  "trainingMethods": [
+    "ادامهٔ پیش‌آموزش و تنظیم دستوری"
+  ],
+  "architecture": "Dense Transformer / Post-MoE",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پاسخ به پرسش‌های پزشکی"
+  ],
+  "limitations": [
+    "تعداد زبان‌ها و اندازهٔ پارامترهای فعال در نسل‌های مختلف یکسان نیست."
+  ],
+  "versions": [
+    "Apollo",
+    "Apollo2",
+    "Apollo-MoE"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2403.03640",
+    "github": "https://github.com/FreedomIntelligence/Apollo",
+    "huggingface": "https://huggingface.co/FreedomIntelligence/Apollo-7B"
+  },
+  "references": [
+    {
+      "title": "2410.10626",
+      "url": "https://arxiv.org/abs/2410.10626"
+    },
+    {
+      "title": "Apollo2-9B",
+      "url": "https://huggingface.co/FreedomIntelligence/Apollo2-9B"
+    },
+    {
+      "title": "Apollo-MoE-7B",
+      "url": "https://huggingface.co/FreedomIntelligence/Apollo-MoE-7B"
+    }
+  ]
+}

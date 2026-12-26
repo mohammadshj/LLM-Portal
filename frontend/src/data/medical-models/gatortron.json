@@ -1,0 +1,59 @@
+{
+  "id": "gatortron",
+  "slug": "gatortron",
+  "name": "GatorTron",
+  "developer": "University of Florida و NVIDIA",
+  "description": {
+    "fa": "رمزگذار متنی مبتنی بر BERT است که از ابتدا روی متون بالینی و عمومی آموزش دیده است. مدل برای استخراج مفاهیم و روابط از اسناد بالینی به کار می‌رود."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "345M",
+    "3.9B",
+    "8.9B"
+  ],
+  "trainingMethods": [
+    "مدل‌سازی زبان پوشیده و ترتیب جمله‌ها"
+  ],
+  "architecture": "BERT Encoder",
+  "license": "Apache 2.0",
+  "category": [
+    "رمزگذار متنی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "پردازش یادداشت بالینی"
+  ],
+  "limitations": [
+    "نسخه‌های اصلی ورودی ۵۱۲ توکنی دارند و با خانوادهٔ مولد GatorTronGPT متفاوت‌اند."
+  ],
+  "trainingData": [
+    "یادداشت‌های بالینی انگلیسی و متون زیست‌پزشکی"
+  ],
+  "aliases": [
+    "گیتورترون"
+  ],
+  "versions": [
+    "Base",
+    "Medium",
+    "Large"
+  ],
+  "capabilities": [
+    "استخراج مفاهیم بالینی"
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/UFNLP/gatortron-base"
+  },
+  "references": [
+    {
+      "title": "gatortron-medium",
+      "url": "https://huggingface.co/UFNLP/gatortron-medium"
+    },
+    {
+      "title": "gatortron-large",
+      "url": "https://huggingface.co/UFNLP/gatortron-large"
+    }
+  ]
+}

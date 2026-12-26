@@ -1,0 +1,65 @@
+{
+  "id": "biomedbert",
+  "slug": "biomedbert",
+  "name": "BiomedBERT",
+  "developer": "Microsoft Research",
+  "description": {
+    "fa": "این رمزگذار دوسویه که پیش‌تر PubMedBERT نام داشت، واژگان تخصصی را از متون زیست‌پزشکی می‌آموزد و برای استخراج موجودیت‌ها و طبقه‌بندی متن استفاده می‌شود."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "110M",
+    "340M"
+  ],
+  "releaseYear": 2020,
+  "baseModel": "BERT-Base / BERT-Large از نظر معماری",
+  "trainingMethods": [
+    "پیش‌آموزش از ابتدا روی متون زیست‌پزشکی"
+  ],
+  "architecture": "BERT Encoder",
+  "logo": "/medical/logos/microsoft.png",
+  "category": [
+    "رمزگذار متنی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استخراج اطلاعات زیست‌پزشکی"
+  ],
+  "limitations": [
+    "طول ورودی نسخه‌های بررسی‌شده حداکثر ۵۱۲ توکن است. برای تولید مکالمه طراحی نشده است."
+  ],
+  "trainingData": [
+    "چکیده‌های PubMed",
+    "متن کامل PMC در نسخهٔ مربوطه"
+  ],
+  "aliases": [
+    "مایکروسافت",
+    "PubMedBERT",
+    "بایومدبرت"
+  ],
+  "versions": [
+    "Base Abstract",
+    "Base Abstract + Full Text",
+    "Large Abstract"
+  ],
+  "capabilities": [
+    "طبقه‌بندی متن",
+    "استخراج موجودیت‌ها"
+  ],
+  "links": {
+    "github": "https://github.com/microsoft/BiomedNLP",
+    "huggingface": "https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract"
+  },
+  "references": [
+    {
+      "title": "BiomedNLP-BiomedBERT-large-uncased-abstract",
+      "url": "https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-large-uncased-abstract"
+    },
+    {
+      "title": "BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+      "url": "https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext"
+    }
+  ]
+}

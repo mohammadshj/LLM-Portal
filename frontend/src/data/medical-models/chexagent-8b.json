@@ -1,0 +1,47 @@
+{
+  "id": "chexagent-8b",
+  "slug": "chexagent-8b",
+  "name": "CheXagent-8B",
+  "developer": "Stanford AIMI",
+  "description": {
+    "fa": "تصویر رادیوگرافی قفسهٔ سینه و پرسش متنی را دریافت می‌کند و برای توصیف یافته‌ها و تولید گزارش پژوهشی به کار می‌رود. مجموعهٔ CheXbench هشت وظیفه را می‌سنجد."
+  },
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "parameters": [
+    "8B"
+  ],
+  "releaseYear": 2024,
+  "trainingMethods": [
+    "سازگارسازی زبانی و آموزش تصویر و متن"
+  ],
+  "architecture": "Vision Encoder + Vision-Language Bridge + Language Decoder",
+  "category": [
+    "چندوجهی"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "گزارش رادیولوژی"
+  ],
+  "limitations": [
+    "دامنهٔ مدل به رادیوگرافی قفسهٔ سینه محدود است و شامل تفسیر عمومی CT یا MRI نمی‌شود."
+  ],
+  "trainingData": [
+    "CheXinstruct"
+  ],
+  "capabilities": [
+    "توصیف یافته‌های قفسهٔ سینه",
+    "پاسخ به سؤال تصویری"
+  ],
+  "medicalSpecialties": [
+    "رادیولوژی"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2401.12208",
+    "github": "https://github.com/Stanford-AIMI/CheXagent",
+    "huggingface": "https://huggingface.co/StanfordAIMI/CheXagent-8b",
+    "website": "https://stanford-aimi.github.io/chexagent.html"
+  }
+}

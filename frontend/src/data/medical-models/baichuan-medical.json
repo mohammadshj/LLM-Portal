@@ -1,0 +1,58 @@
+{
+  "id": "baichuan-medical",
+  "slug": "baichuan-medical",
+  "name": "Baichuan Medical",
+  "developer": "Baichuan Intelligent Technology",
+  "description": {
+    "fa": "تمرکز نسل اول بر دانش پزشکی، نسل دوم بر استدلال و تعامل با بیمار و نسل سوم بر فرایندهای بالینی است. نسل سوم معماری ترکیب متخصص‌ها دارد."
+  },
+  "supportedLanguages": [
+    "چینی"
+  ],
+  "parameters": [
+    "14B",
+    "32B",
+    "235B"
+  ],
+  "releaseYear": 2025,
+  "baseModel": "M2: Qwen2.5-32B / M3: Qwen3-235B-A22B",
+  "trainingMethods": [
+    "پیش‌آموزش، هم‌ترازی و یادگیری تقویتی"
+  ],
+  "architecture": "Transformer / Mixture-of-Experts",
+  "category": [
+    "مدل مولد"
+  ],
+  "accessType": "وزن‌های منتشرشده",
+  "clinicalApplications": [
+    "استدلال بالینی"
+  ],
+  "limitations": [
+    "در M3 از مجموع ۲۳۵ میلیارد پارامتر، حدود ۲۲ میلیارد در هر مرحله فعال می‌شوند."
+  ],
+  "versions": [
+    "M1-14B",
+    "M2-32B",
+    "M3-235B"
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "links": {
+    "paper": "https://arxiv.org/abs/2502.12671",
+    "github": "https://github.com/baichuan-inc/Baichuan-M1-14B",
+    "huggingface": "https://huggingface.co/baichuan-inc/Baichuan-M2-32B"
+  },
+  "references": [
+    {
+      "title": "Baichuan-M3-235B",
+      "url": "https://huggingface.co/baichuan-inc/Baichuan-M3-235B"
+    },
+    {
+      "title": "Baichuan-M1-14B-Instruct",
+      "url": "https://huggingface.co/baichuan-inc/Baichuan-M1-14B-Instruct"
+    },
+    {
+      "title": "Baichuan-M3-235B",
+      "url": "https://github.com/baichuan-inc/Baichuan-M3-235B"
+    }
+  ]
+}

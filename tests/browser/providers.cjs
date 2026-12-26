@@ -204,7 +204,7 @@ async function run() {
     );
     await button("انجام شد").click();
     await p.locator("#prompt").fill("پیش‌نویس مدل");
-    await button("باز کردن گفتگوها").click();
+    await button("باز کردن منوی پورتال").click();
     await p.locator('a.nav-item[href="/medical-models"]').click();
     await p.locator('.model-link[href*="/meditron"]').click();
     await button("گفتگو با این مدل").click();

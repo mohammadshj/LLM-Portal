@@ -253,8 +253,8 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
     assert.ok(
       (await page.locator("#prompt").inputValue()).includes("بازنویسی"),
     );
-    await page.getByRole("button", { name: "جمع کردن نوار گفتگوها" }).click();
-    await page.getByRole("button", { name: "باز کردن نوار گفتگوها" }).click();
+    await page.getByRole("button", { name: "جمع کردن نوار پورتال" }).click();
+    await page.getByRole("button", { name: "باز کردن نوار پورتال" }).click();
     async function start(title, models, level, catalogSize = 3) {
       await page.getByRole("button", { name: /گفتگوی تازه/ }).click();
       if (models.length > 1)
@@ -365,7 +365,12 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
       await thread.getByText(`FIRST[${title}/fast]`, { exact: true }).waitFor();
       assert.equal(await thread.getByText(/LAST\[/).count(), 0);
     }
+    async function showHistory() {
+      await page.locator(".account-trigger").click();
+      await page.getByRole("button", { name: "تاریخچه گفتگوها" }).click();
+    }
     async function open(title) {
+      await showHistory();
       await page
         .getByRole("navigation")
         .getByRole("button", { name: title, exact: true })
@@ -382,10 +387,12 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
     await page.locator('a.nav-item[href="/chat"]').click();
     await thread.getByText(`FIRST[${A}/fast]`, { exact: true }).waitFor();
     assert.equal(await thread.getByText(/LAST\[/).count(), 0);
+    await page.locator(".account-trigger").click();
     await page
       .locator(".quota")
       .getByText(/در حال پردازش/)
       .waitFor();
+    await page.keyboard.press("Escape");
     await until(
       () =>
         ["fast", "slow", "failure"].every((model) =>
@@ -491,14 +498,14 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
           "overflow " + width,
         );
         if (width === 320) {
-          await page.getByRole("button", { name: "باز کردن گفتگوها" }).click();
+          await page.getByRole("button", { name: "باز کردن منوی پورتال" }).click();
           await page.getByRole("dialog").waitFor();
           await page.keyboard.press("Escape");
           assert.equal(
             await page.evaluate(() =>
               document.activeElement.getAttribute("aria-label"),
             ),
-            "باز کردن گفتگوها",
+            "باز کردن منوی پورتال",
           );
           const tabs = page.getByRole("group", {
             name: "انتخاب پاسخ برای مطالعه",
@@ -700,12 +707,14 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
           .getAttribute("aria-pressed")) === "true",
       "feedback was not saved",
     );
+    await showHistory();
     await page
       .getByRole("button", { name: "مدیریت گفتگو " + D, exact: true })
       .click();
     await page
       .getByRole("button", { name: "سنجاق گفتگو", exact: true })
       .click();
+    await showHistory();
     await page
       .getByRole("heading", { name: "سنجاق‌شده", exact: true })
       .waitFor();
@@ -726,6 +735,7 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
       (await rich.locator(".response-cost").innerText()).includes("۳٫۳ تومان"),
     );
     assert.ok(!(await rich.innerText()).includes("مصرف توکن"));
+    await showHistory();
     await page
       .getByRole("button", { name: "مدیریت گفتگو " + D, exact: true })
       .click();
@@ -734,6 +744,7 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
     await page
       .getByRole("heading", { name: "بازبینی متن", exact: true })
       .waitFor();
+    await showHistory();
     const search = page.getByRole("searchbox", { name: "جست‌وجوی گفتگوها" });
     await search.fill("بازبینی");
     await until(
@@ -745,7 +756,9 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
       .click();
     await page.getByRole("button", { name: "حذف گفتگو", exact: true }).click();
     await page.getByRole("button", { name: "تأیید حذف" }).click();
+    await showHistory();
     await page.getByText("گفتگویی با این عنوان پیدا نشد.").waitFor();
+    await page.keyboard.press("Escape");
     const E = "مطالعهٔ پاسخ طولانی";
     await start(E, ["fast"], "off");
     release(E + "/fast/body");
@@ -792,7 +805,8 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
         .fill(user);
       assert.equal(await phone.getByRole("radio").count(), 3);
       await phone.getByRole("button", { name: "انجام شد" }).tap();
-      await phone.getByRole("button", { name: "باز کردن گفتگوها" }).tap();
+      await phone.locator(".account-trigger").tap();
+      await phone.getByRole("button", { name: "تاریخچه گفتگوها" }).tap();
       await phone.getByRole("button", { name: A, exact: true }).tap();
       await phone
         .getByRole("group", { name: "انتخاب پاسخ برای مطالعه" })
@@ -926,7 +940,13 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
     );
     await stop.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "نسخهٔ قدیمی‌تر" }).waitFor();
-    await page.getByRole("button", { name: "گزارش مصرف" }).click();
+    assert.equal(await page.locator(".composer-area > :not(form)").count(), 0);
+    assert.equal(
+      await page.locator('.portal-bar .theme-toggle, .portal-bar [aria-label="گزارش مصرف"]').count(),
+      0,
+    );
+    await page.locator(".account-trigger").click();
+    await page.getByRole("button", { name: "گزارش مصرف حساب" }).click();
     await page.getByRole("heading", { name: "مصرف و تراکنش‌های من" }).waitFor();
     await page
       .locator(".billing-table")

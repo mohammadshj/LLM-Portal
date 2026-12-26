@@ -6,7 +6,6 @@ import {
   Stethoscope,
   ArrowRight,
   BookOpen,
-  ChevronLeft,
   ExternalLink,
   FileDown,
 } from "lucide-react";
@@ -78,13 +77,6 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
   );
   return (
     <article className="model-detail">
-      <nav className="catalog-crumbs" aria-label="مسیر صفحه">
-        <a href="/">صفحه اصلی</a>
-        <ChevronLeft />
-        <a href={back}>مدل‌های پزشکی</a>
-        <ChevronLeft />
-        <bdi>{m.name}</bdi>
-      </nav>
       <a className="back-models" href={back}>
         <ArrowRight />
         بازگشت به فهرست مدل‌ها

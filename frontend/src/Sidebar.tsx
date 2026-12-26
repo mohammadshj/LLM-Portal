@@ -1,9 +1,12 @@
 import { money } from "./credit";
 import { ThemeSettings } from "./ThemeToggle";
 import { historyGroups } from "./preferences";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Activity,
+  CircleUserRound,
+  ChevronDown,
+  History,
   Settings,
   Ellipsis,
   Pin,
@@ -18,7 +21,7 @@ import type { Conversation, User } from "./types";
 import type { useHistory } from "./useHistory";
 import { Dialog } from "./ui";
 
-export function Quota({ user }: { user: User }) {
+function Quota({ user }: { user: User }) {
   return (
     <section
       className="quota"
@@ -53,7 +56,7 @@ export type Session = {
   loggingOut: boolean;
 };
 
-export function ConversationHistory({
+function ConversationHistory({
   history,
   activeId,
   busy,
@@ -151,42 +154,147 @@ export function ConversationHistory({
   );
 }
 export function AccountMenu({
-  user,
-  themeChoice,
-  selectTheme,
-  onReport,
-  onLogout,
-  onSettings,
-  loggingOut,
-  close,
-}: Session & { close: () => void; onSettings: () => void }) {
+  session,
+  navigate,
+}: {
+  session: Session;
+  navigate: (path: string) => void;
+}) {
+  const { user, themeChoice, selectTheme } = session;
+  const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<"history" | "settings" | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
   return (
-    <Dialog title="حساب و تنظیمات" onClose={() => close()}>
-      <div className="dialog-form">
-        <strong dir="auto">{user.username}</strong>
-        <Quota user={user} />
-        <ThemeSettings choice={themeChoice} select={selectTheme} />
-        <button
-          onClick={() => {
-            close();
-            onReport();
-          }}
+    <div
+      className="account-menu"
+      ref={root}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      <button
+        className="account-trigger"
+        ref={trigger}
+        aria-label={"منوی حساب کاربری " + user.username}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        title={user.username}
+        onClick={() => {
+          setSection(null);
+          setOpen(!open);
+        }}
+      >
+        <CircleUserRound />
+        <bdi>{user.username}</bdi>
+        <ChevronDown className="account-chevron" />
+      </button>
+      {open && (
+        <dialog
+          open
+          id={id}
+          className="account-panel"
+          aria-label="حساب و تنظیمات"
         >
-          <ChartColumn />
-          گزارش مصرف حساب
-        </button>
-        {user.is_staff && (
-          <button onClick={onSettings}>
-            <Settings />
-            تنظیمات مدیریت
+          <strong className="account-name">
+            <bdi>{user.username}</bdi>
+          </strong>
+          <Quota user={user} />
+          <button
+            autoFocus
+            aria-expanded={section === "history"}
+            onClick={() => setSection(section === "history" ? null : "history")}
+          >
+            <History />
+            تاریخچه گفتگوها
+            <ChevronDown className="account-chevron" />
           </button>
-        )}
-        <button disabled={loggingOut} onClick={onLogout}>
-          <LogOut />
-          خروج از حساب
-        </button>
-      </div>
-    </Dialog>
+          {section === "history" && (
+            <div className="history-section">
+              <ConversationHistory
+                {...session}
+                onOpen={(id) => {
+                  close();
+                  session.onOpen(id);
+                  navigate("/chat");
+                }}
+                onManage={(item) => {
+                  close();
+                  session.onManage(item);
+                }}
+              />
+            </div>
+          )}
+          <button
+            onClick={() => {
+              close();
+              session.onReport();
+              navigate("/chat");
+            }}
+          >
+            <ChartColumn />
+            گزارش مصرف حساب
+          </button>
+          {user.is_staff ? (
+            <button
+              onClick={() => {
+                close();
+                navigate("/settings/");
+              }}
+            >
+              <Settings />
+              تنظیمات
+            </button>
+          ) : (
+            <button
+              aria-expanded={section === "settings"}
+              onClick={() =>
+                setSection(section === "settings" ? null : "settings")
+              }
+            >
+              <Settings />
+              تنظیمات
+              <ChevronDown className="account-chevron" />
+            </button>
+          )}
+          {(user.is_staff || section === "settings") && (
+            <ThemeSettings choice={themeChoice} select={selectTheme} />
+          )}
+          <button
+            className="danger-text"
+            disabled={session.loggingOut}
+            onClick={session.onLogout}
+          >
+            <LogOut />
+            خروج از حساب
+          </button>
+        </dialog>
+      )}
+    </div>
   );
 }
 

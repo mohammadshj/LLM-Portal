@@ -2,7 +2,7 @@
   "id": "meditron",
   "slug": "meditron",
   "name": "Meditron",
-  "developer": "EPFL LLM Team",
+  "developer": "EPFL و LiGHT",
   "releaseYear": 2023,
   "aliases": [
     "مدیترون",
@@ -10,7 +10,7 @@
     "پلی‌تکنیک لوزان"
   ],
   "description": {
-    "fa": "خانواده‌ای از مدل‌های مولد مبتنی بر Llama 2 که پیش‌آموزش آن‌ها با مقالات پزشکی و راهنماهای بالینی ادامه یافته است."
+    "fa": "در نسل اول، آموزش Llama 2 روی مقالات پزشکی و راهنماهای بالینی ادامه یافته است. نسل Meditron3 از Llama 3.1 استفاده می‌کند و در اندازه‌های ۸ و ۷۰ میلیاردی ارائه شده است."
   },
   "category": [
     "مدل مولد"
@@ -18,6 +18,7 @@
   "accessType": "وزن‌های منتشرشده",
   "parameters": [
     "7B",
+    "8B",
     "70B"
   ],
   "links": {
@@ -28,9 +29,11 @@
   "logo": "/medical/logos/meditron.webp",
   "versions": [
     "Meditron-7B",
-    "Meditron-70B"
+    "Meditron-70B",
+    "Meditron3-8B",
+    "Meditron3-70B"
   ],
-  "baseModel": "Llama 2",
+  "baseModel": "Llama 2 / Llama 3.1",
   "architecture": "Decoder-only Transformer",
   "trainingData": [
     "مقالات و چکیده‌های PubMed",
@@ -41,13 +44,89 @@
     "ادامهٔ پیش‌آموزش"
   ],
   "supportedLanguages": [
-    "عمدتاً انگلیسی"
+    "انگلیسی"
   ],
-  "license": "Llama 2 Community License",
+  "license": "Llama 2 Community License (نسل اول)",
   "clinicalApplications": [
     "پاسخ به پرسش‌های پزشکی"
   ],
   "safetyConsiderations": [
     "توسعه‌دهندگان استفادهٔ بالینی را منوط به سازگارسازی با کاربرد مشخص و آزمون‌های بیشتر می‌دانند."
+  ],
+  "limitations": [
+    "مجوز و طول زمینهٔ نسخهٔ اولیه را نباید به نسل سوم تعمیم داد."
+  ],
+  "clinicalValidation": "در گزارش بررسی‌شده، شواهد کافی از کارآزمایی بالینی ارائه نشده است.",
+  "references": [
+    {
+      "title": "Meditron3-70B",
+      "url": "https://huggingface.co/EPFLiGHT/Meditron3-70B"
+    },
+    {
+      "title": "Meditron3-8B",
+      "url": "https://huggingface.co/EPFLiGHT/Meditron3-8B"
+    }
+  ],
+  "benchmarkResults": [
+    {
+      "dataset": "MedQA",
+      "score": "47.9%",
+      "context": "Meditron 7B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MedQA",
+      "score": "64.4%",
+      "context": "Meditron 70B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MedQA 4-options",
+      "score": "52.0%",
+      "context": "Meditron 7B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MedQA 4-options",
+      "score": "70.2%",
+      "context": "Meditron 70B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "59.2%",
+      "context": "Meditron 7B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MedMCQA",
+      "score": "66.0%",
+      "context": "Meditron 70B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "74.4%",
+      "context": "Meditron 7B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "PubMedQA",
+      "score": "81.6%",
+      "context": "Meditron 70B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MMLU Medical",
+      "score": "54.2%",
+      "context": "Meditron 7B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    },
+    {
+      "dataset": "MMLU Medical",
+      "score": "77.6%",
+      "context": "Meditron 70B · تنظیم ویژهٔ هر آزمون",
+      "source": "https://arxiv.org/abs/2311.16079"
+    }
   ]
 }

@@ -10,6 +10,7 @@ test("USD fields remain decimal strings, independent fixed prices are excluded",
     input: "0",
     output: "0",
     incoming: "0.00000001",
+    cached: "0.00000002",
     outgoing: "8",
     markup: "0",
   };
@@ -18,15 +19,21 @@ test("USD fields remain decimal strings, independent fixed prices are excluded",
     {
       pricing_currency: "USD",
       input_price_per_million_usd: "0.00000001",
+      cached_input_price_per_million_usd: "0.00000002",
       output_price_per_million_usd: "8",
       markup_percent: "0",
     },
   );
   form.pricing_currency = "IRT";
+  form.cached = "0";
   assert.deepEqual(
     tariffFields((k) => form[k]),
-    { pricing_currency: "IRT", input_toman: "0", output_toman: "0" },
+    { pricing_currency: "IRT", input_toman: "0", cached_input_toman: "0", output_toman: "0" },
   );
+  form.cached = "";
+  assert.equal(tariffFields((k) => form[k]).cached_input_toman, null);
+  form.pricing_currency = "USD";
+  assert.equal(tariffFields((k) => form[k]).cached_input_price_per_million_usd, null);
 });
 test("unavailable never appears free or selectable; valid effective prices render in toman", () => {
   const model = {

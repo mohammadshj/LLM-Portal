@@ -66,7 +66,7 @@ def plan_for(model, contracts, efforts, cap, budget):
     quote = PriceBook().quote(model)
     if model.pricing_currency == "USD" and quote.status != "ok":
         raise ValidationError("تعرفه دلاری در دسترس نیست.")
-    prices = [quote.incoming, quote.outgoing]
+    prices = [quote.reservation_input, quote.outgoing]
     cost = None if None in prices else len(steps) * calculate_cost(size, cap, *prices)
     return {
         "model": model.model_id,

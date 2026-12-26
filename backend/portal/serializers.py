@@ -23,6 +23,8 @@ class ModelSerializer(serializers.ModelSerializer):
             self.prices = PriceBook()
         quote = self.prices.apply(model)
         data = super().to_representation(model)
+        if quote.cached is not None:
+            data["cached_input_price_per_million_rial"] = quote.cached
         if model.pricing_currency == "USD":
             data.update(
                 pricing_currency=model.pricing_currency,
@@ -75,11 +77,6 @@ class MessageSerializer(serializers.ModelSerializer):
             else []
         )
 
-    free_tariff = serializers.SerializerMethodField()
-
-    def get_free_tariff(self, obj):
-        return obj.input_price_snapshot_rial == obj.output_price_snapshot_rial == 0
-
     elapsed_ms = serializers.IntegerField(read_only=True, allow_null=True)
 
     model_name = serializers.CharField(
@@ -107,6 +104,7 @@ class MessageSerializer(serializers.ModelSerializer):
             "cached_input_tokens",
             "limited_output_tokens",
             "input_price_snapshot_rial",
+            "cached_input_price_snapshot_rial",
             "output_price_snapshot_rial",
             "billing_status",
             "billing_source",

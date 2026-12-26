@@ -8,11 +8,15 @@ import { tehran } from "./tariff";
 type Preview = {
   rate: { toman: string; market: string; expires: string } | null;
   incoming?: number[];
+  cached?: number[];
   outgoing?: number[];
 };
 export function TariffEditor({ model }: { model?: FormDataModel }) {
   const [currency, change] = useState(model?.pricing_currency ?? "IRT");
   const [incoming, input] = useState(model?.input_price_per_million_usd ?? "");
+  const [cached, setCached] = useState(
+    model?.cached_input_price_per_million_usd ?? "",
+  );
   const [outgoing, output] = useState(
     model?.output_price_per_million_usd ?? "",
   );
@@ -33,6 +37,7 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
           confirm: true,
           action: "preview",
           incoming: incoming || "0",
+          cached: cached || incoming || "0",
           outgoing: outgoing || "0",
           markup: markup || "0",
         },
@@ -57,7 +62,7 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
       clearInterval(interval);
       c.abort();
     };
-  }, [dynamic, incoming, outgoing, markup]);
+  }, [dynamic, incoming, cached, outgoing, markup]);
   const rate = preview?.rate;
   const fixed = model?.pricing_currency !== "USD";
   return (
@@ -75,7 +80,7 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
         </Select>
       </label>
       {!dynamic ? (
-        <div className="field-grid" key="irt">
+        <div className="field-grid tariff-fields" key="irt">
           <label>
             تعرفه ورودی (تومان)
             <input
@@ -89,6 +94,23 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
               defaultValue={
                 fixed && model?.input_price_per_million_rial != null
                   ? model.input_price_per_million_rial / 10
+                  : ""
+              }
+            />
+          </label>
+          <label>
+            ورودی کش‌شده (تومان، اختیاری)
+            <input
+              type="number"
+              dir="ltr"
+              name="cached"
+              min="0"
+              max="100000000000"
+              step="0.1"
+              placeholder="همان نرخ ورودی"
+              defaultValue={
+                fixed && model?.cached_input_price_per_million_rial != null
+                  ? model.cached_input_price_per_million_rial / 10
                   : ""
               }
             />
@@ -113,7 +135,7 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
         </div>
       ) : (
         <>
-          <div className="field-grid">
+          <div className="field-grid tariff-fields">
             <label>
               ورودی (دلار)
               <input
@@ -125,6 +147,19 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
                 min="0"
                 value={incoming}
                 onChange={(e) => input(e.target.value)}
+              />
+            </label>
+            <label>
+              ورودی کش‌شده (دلار، اختیاری)
+              <input
+                name="cached"
+                type="number"
+                dir="ltr"
+                step="0.00000001"
+                min="0"
+                placeholder="همان نرخ ورودی"
+                value={cached}
+                onChange={(e) => setCached(e.target.value)}
               />
             </label>
             <label>
@@ -185,20 +220,20 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
                     نرخ معتبر در دسترس نیست. ارسال به مدل پولی متوقف است.
                   </small>
                 )}
-                {preview.incoming && preview.outgoing && (
+                {preview.incoming && preview.cached && preview.outgoing && (
                   <div className="tariff-grid">
                     <span>هر میلیون</span>
-                    <b>ورودی</b>
-                    <b>خروجی</b>
-                    {["خام", "فروش"].map((label, i) => (
+                    <b>خام</b>
+                    <b>فروش</b>
+                    {[
+                      { label: "ورودی", value: incoming, prices: preview.incoming },
+                      { label: "کش", value: cached || incoming, prices: preview.cached },
+                      { label: "خروجی", value: outgoing, prices: preview.outgoing },
+                    ].map(({ label, value, prices }) => (
                       <div key={label}>
                         <span>{label}</span>
-                        {[preview.incoming!, preview.outgoing!].map((p, j) => (
-                          <bdi key={j}>
-                            {[incoming, outgoing][j] && markup
-                              ? money(p[i])
-                              : "—"}
-                          </bdi>
+                        {prices.map((price, i) => (
+                          <bdi key={i}>{value && markup ? money(price) : "—"}</bdi>
                         ))}
                       </div>
                     ))}
@@ -210,7 +245,8 @@ export function TariffEditor({ model }: { model?: FormDataModel }) {
         </>
       )}
       <small>
-        مقدار صفر به معنای رایگان است. تعرفهٔ خالی مانع انتشار می‌شود.
+        برای انتشار، نرخ ورودی و خروجی را وارد کنید. اگر نرخ کش خالی باشد،
+        ورودی کش‌شده با نرخ ورودی حساب می‌شود. صفر یعنی رایگان.
       </small>
     </>
   );

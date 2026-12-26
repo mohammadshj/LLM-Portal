@@ -33,6 +33,9 @@ LABELS = {
     "pricing_currency_snapshot": "نوع تعرفه",
     "model_name_snapshot": "نام مدل در زمان پذیرش",
     "input_price_usd_snapshot": "ورودی دلار در میلیون",
+    "cached_input_price_usd_snapshot": "ورودی کش‌شده دلار در میلیون",
+    "cached_input_price_snapshot_rial": "تعرفهٔ ورودی کش‌شده در میلیون (تومان)",
+    "cached_input_tokens": "توکن ورودی کش‌شده",
     "output_price_usd_snapshot": "خروجی دلار در میلیون",
     "markup_percent_snapshot": "درصد افزوده",
     "exchange_rate_id": "شناسه نرخ",
@@ -276,6 +279,7 @@ def report(request, view, admin):
                 [
                     *ADMIN_FIELDS,
                     "input_tokens",
+                    "cached_input_tokens",
                     "output_tokens",
                     "calculated_rial",
                     "uncovered_rial",

@@ -78,6 +78,7 @@ export type Inventory = {
 export type Account = { id: number; user__username: string };
 export type FormDataModel = Row & {
   input_price_per_million_usd?: string | null;
+  cached_input_price_per_million_usd?: string | null;
   output_price_per_million_usd?: string | null;
   markup_percent?: string;
   adaptive_min_output: number | null;

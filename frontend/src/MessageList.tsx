@@ -91,6 +91,9 @@ function ResponseCost({ m }: { m: Message }) {
         m.output_price_snapshot_rial != null && (
           <p>
             تعرفهٔ هر میلیون توکن · ورودی {money(m.input_price_snapshot_rial)} ·
+            {m.cached_input_price_snapshot_rial != null && (
+              <> کش {money(m.cached_input_price_snapshot_rial)} · </>
+            )}
             خروجی {money(m.output_price_snapshot_rial)}
           </p>
         )}

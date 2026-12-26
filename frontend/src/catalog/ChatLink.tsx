@@ -29,7 +29,10 @@ export function ChatLink({ profile }: { profile: MedicalModel }) {
         <div key={m.id}>
           <small>
             {rateLabel(m)} · هر میلیون توکن، ورودی{" "}
-            {money(m.input_price_per_million_rial!)} و خروجی{" "}
+            {money(m.input_price_per_million_rial!)}
+            {m.cached_input_price_per_million_rial != null && (
+              <>، کش {money(m.cached_input_price_per_million_rial)}</>
+            )} و خروجی{" "}
             {money(m.output_price_per_million_rial!)}
           </small>
           <button

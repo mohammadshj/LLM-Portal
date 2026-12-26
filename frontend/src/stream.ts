@@ -30,6 +30,7 @@ export type ChatEvent = {
   billing?: Pick<
     Message,
     | "input_price_snapshot_rial"
+    | "cached_input_price_snapshot_rial"
     | "output_price_snapshot_rial"
     | "free_tariff"
     | "cost_rial"

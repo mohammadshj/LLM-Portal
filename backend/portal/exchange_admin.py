@@ -32,6 +32,9 @@ class Approval(serializers.Serializer):
 
 
 class Preview(serializers.Serializer):
+    cached = serializers.DecimalField(
+        max_digits=18, decimal_places=8, min_value=0, required=False
+    )
     incoming = serializers.DecimalField(max_digits=18, decimal_places=8, min_value=0)
     outgoing = serializers.DecimalField(max_digits=18, decimal_places=8, min_value=0)
     markup = serializers.DecimalField(
@@ -109,8 +112,10 @@ class ExchangeAdmin(ManagementView):
             rate = fx.current(state)
             data = checked(Preview, body)
             result = {"rate": info(rate, fx.options(state))}
-            if rate or not (data["incoming"] or data["outgoing"]):
-                for key in ("incoming", "outgoing"):
+            data.setdefault("cached", data["incoming"])
+            sides = ("incoming", "cached", "outgoing")
+            if rate or not any(data[key] for key in sides):
+                for key in sides:
                     result[key] = [
                         pricing.convert(
                             data[key], rate.rate_rial_per_usd if rate else 0, m

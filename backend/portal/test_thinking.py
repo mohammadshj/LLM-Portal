@@ -109,6 +109,12 @@ class ThinkingTests(TestCase):
         self.assertEqual(calls[0]["max_tokens"], 61)
 
     def test_json_contract_replay_and_exact_usage(self):
+        from .billing import change_credit
+
+        self.model.input_price_per_million_rial = 1000000
+        self.model.cached_input_price_per_million_rial = 250000
+        self.model.save()
+        change_credit(self.user.pk, "grant", 10000, "cache", "test")
         requests = []
 
         def handle(req):
@@ -136,6 +142,8 @@ class ThinkingTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 reply = response.data["messages"][-1]
                 self.assertEqual(reply["cached_input_tokens"], 4)
+                self.assertEqual(reply["cached_input_price_snapshot_rial"], 250000)
+                self.assertEqual(reply["cost_rial"], 7)
                 self.assertEqual(reply["total_tokens"], 18)
                 self.assertEqual(
                     (
@@ -399,6 +407,10 @@ class ThinkingWireTests(SimpleTestCase):
         self.assertEqual(err.exception.code, "response_limit")
 
     def test_usage_details_are_a_subset(self):
+        for invalid in (3, -1, True, "1"):
+            self.assertIsNone(parse_usage({
+                "input_tokens": 2, "output_tokens": 1, "prompt_cache_hit_tokens": invalid,
+            }).cached)
         self.assertEqual(
             parse_usage(
                 {

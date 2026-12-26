@@ -6,8 +6,9 @@ document.addEventListener("DOMContentLoaded", () => {
     "input_price_per_million_usd",
     "output_price_per_million_usd",
     "markup_percent",
+    "cached_input_price_per_million_usd",
   ].map(field);
-  const fixed = ["input_toman", "output_toman"].map(field);
+  const fixed = ["input_toman", "output_toman", "cached_input_toman"].map(field);
   const summary = document.createElement("p");
   summary.setAttribute("role", "status");
   currency.closest("fieldset").append(summary);
@@ -41,6 +42,7 @@ document.addEventListener("DOMContentLoaded", () => {
             action: "preview",
             confirm: true,
             incoming,
+            cached: field("cached_input_price_per_million_usd").value || incoming,
             outgoing,
             markup,
           }),
@@ -59,12 +61,16 @@ document.addEventListener("DOMContentLoaded", () => {
               new Date(rate.market).toLocaleString("fa-IR", {
                 timeZone: "Asia/Tehran",
               }) +
-              " · ورودی و خروجی خام " +
+              " · ورودی / کش / خروجی خام " +
               money(data.incoming[0]) +
+              " / " +
+              money(data.cached[0]) +
               " / " +
               money(data.outgoing[0]) +
               " · فروش " +
               money(data.incoming[1]) +
+              " / " +
+              money(data.cached[1]) +
               " / " +
               money(data.outgoing[1]) +
               " تومان"

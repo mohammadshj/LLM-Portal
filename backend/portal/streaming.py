@@ -148,9 +148,8 @@ class TurnStream:
                 for key in ("cost_rial", "billing_status", "billing_source")
             }
             cost.update(
-                free_tariff=job.reply.input_price_snapshot_rial
-                == job.reply.output_price_snapshot_rial
-                == 0,
+                free_tariff=job.reply.free_tariff,
+                cached_input_price_snapshot_rial=job.reply.cached_input_price_snapshot_rial,
                 input_price_snapshot_rial=job.reply.input_price_snapshot_rial,
                 output_price_snapshot_rial=job.reply.output_price_snapshot_rial,
             )

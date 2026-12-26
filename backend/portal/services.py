@@ -324,7 +324,7 @@ def priced_outputs(plans, available, estimate):
             bound,
             min(minimum, maximum),
             maximum,
-            model.input_price_per_million_rial,
+            model.tariff.reservation_input,
             model.output_price_per_million_rial,
         )
 

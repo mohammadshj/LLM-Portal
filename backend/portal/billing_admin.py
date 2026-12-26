@@ -31,6 +31,9 @@ class PriceForm(CatalogModelForm):
     input_toman = money_field(
         "ورودی؛ تومان برای یک میلیون توکن", billing.MAX_PRICE, required=False
     )
+    cached_input_toman = money_field(
+        "ورودی کش‌شده؛ تومان برای یک میلیون توکن", billing.MAX_PRICE, required=False
+    )
     output_toman = money_field(
         "خروجی؛ تومان برای یک میلیون توکن", billing.MAX_PRICE, required=False
     )
@@ -45,7 +48,7 @@ class PriceForm(CatalogModelForm):
             self.data.setdefault(
                 self.add_prefix("markup_percent"), str(self.instance.markup_percent)
             )
-        for side in ("input", "output"):
+        for side in pricing.SIDES:
             self.initial[side + "_toman"] = billing.toman(
                 getattr(self.instance, side + "_price_per_million_rial")
             )
@@ -57,23 +60,21 @@ class PriceForm(CatalogModelForm):
         data = super().clean()
         usd = data.get("pricing_currency") == "USD"
         if usd:
-            if any(data.get(k) is None for k in pricing.TARIFF_FIELDS[2:4]):
+            if any(
+                data.get(f"{side}_price_per_million_usd") is None
+                for side in pricing.REQUIRED_SIDES
+            ):
                 raise ValidationError("هر دو قیمت دلاری را وارد کنید.")
-            if any(data.get(k + "_toman") is not None for k in ("input", "output")):
+            if any(data.get(k + "_toman") is not None for k in pricing.SIDES):
                 raise ValidationError("قیمت ثابت را برای مدل دلاری خالی بگذارید.")
-            self.instance.input_price_per_million_rial = (
-                self.instance.output_price_per_million_rial
-            ) = None
+            for field in pricing.FIXED_FIELDS:
+                setattr(self.instance, field, None)
         else:
             if self.instance.pricing_currency == "USD" and any(
-                data.get(k + "_toman") is None for k in ("input", "output")
+                data.get(k + "_toman") is None for k in pricing.REQUIRED_SIDES
             ):
                 raise ValidationError("هر دو تعرفه ثابت را وارد کنید.")
-            data.update(
-                input_price_per_million_usd=None,
-                output_price_per_million_usd=None,
-                markup_percent=0,
-            )
+            data.update(dict.fromkeys(pricing.USD_FIELDS), markup_percent=0)
         return data
 
     def _post_clean(self):
@@ -85,7 +86,7 @@ class PriceForm(CatalogModelForm):
             self.add_error(None, "تعرفه تبدیل‌شده بیش از سقف مجاز است.")
 
     def save(self, commit=True):
-        for side in ("input", "output"):
+        for side in pricing.SIDES:
             value = self.cleaned_data[side + "_toman"]
             setattr(
                 self.instance,
@@ -255,10 +256,13 @@ class LedgerAdmin(admin.ModelAdmin):
     def hold(self, obj):
         return billing.toman(obj.reserved_rial)
 
-    @admin.display(description="تعرفه ورودی / خروجی (تومان)")
+    @admin.display(description="تعرفه ورودی / کش / خروجی (تومان)")
     def prices(self, obj):
+        cached = obj.cached_input_price_snapshot_rial
         return (
-            f"{billing.toman(obj.input_price)} / {billing.toman(obj.output_price)}"
+            f"{billing.toman(obj.input_price)} / "
+            f"{billing.toman(obj.input_price if cached is None else cached)} / "
+            f"{billing.toman(obj.output_price)}"
             if obj.input_price is not None
             else "—"
         )
@@ -281,6 +285,7 @@ class LedgerAdmin(admin.ModelAdmin):
             [
                 *pricing.ADMIN_FIELDS,
                 "input_tokens",
+                "cached_input_tokens",
                 "output_tokens",
                 "calculated_rial",
                 "uncovered_rial",

@@ -99,7 +99,7 @@ def editor(model):
         **card(model),
         **{
             k: str(getattr(model, k)) if getattr(model, k) is not None else None
-            for k in pricing.TARIFF_FIELDS[:4]
+            for k in ("pricing_currency", "markup_percent", *pricing.USD_FIELDS)
         },
         "groups": list(model.allowed_groups.values_list("pk", flat=True)),
         "check_version": connection_signature(model.connection)
@@ -211,6 +211,9 @@ class ModelInput(serializers.Serializer):
     input_price_per_million_usd = serializers.DecimalField(
         max_digits=18, decimal_places=8, min_value=0, required=False
     )
+    cached_input_price_per_million_usd = serializers.DecimalField(
+        max_digits=18, decimal_places=8, min_value=0, required=False, allow_null=True
+    )
     output_price_per_million_usd = serializers.DecimalField(
         max_digits=18, decimal_places=8, min_value=0, required=False
     )
@@ -218,6 +221,9 @@ class ModelInput(serializers.Serializer):
         max_digits=7, decimal_places=3, min_value=0, max_value=1000, required=False
     )
     input_price_per_million_rial = serializers.IntegerField(
+        min_value=0, max_value=10**12, allow_null=True, required=False
+    )
+    cached_input_price_per_million_rial = serializers.IntegerField(
         min_value=0, max_value=10**12, allow_null=True, required=False
     )
     output_price_per_million_rial = serializers.IntegerField(
@@ -238,13 +244,16 @@ class ModelInput(serializers.Serializer):
     input_toman = serializers.DecimalField(
         max_digits=13, decimal_places=1, min_value=0, required=False, allow_null=True
     )
+    cached_input_toman = serializers.DecimalField(
+        max_digits=13, decimal_places=1, min_value=0, required=False, allow_null=True
+    )
     output_toman = serializers.DecimalField(
         max_digits=13, decimal_places=1, min_value=0, required=False, allow_null=True
     )
     reset = serializers.BooleanField(required=False)
 
     def validate(self, attrs):
-        for side in ("input", "output"):
+        for side in pricing.SIDES:
             key = side + "_toman"
             target = side + "_price_per_million_rial"
             if key in attrs:
@@ -316,8 +325,7 @@ def change_model(user, conn, body):
     if mid and model.model_id != data["model_id"]:
         raise ValidationError("شناسهٔ مسیر موجود قابل تغییر نیست. مدل دیگری اضافه کنید.")
     currency = data.get("pricing_currency", model.pricing_currency)
-    usd = pricing.TARIFF_FIELDS[2:4]
-    fixed = pricing.TARIFF_FIELDS[4:]
+    usd, fixed = pricing.USD_FIELDS, pricing.FIXED_FIELDS
     if currency == "USD":
         if any(k in data for k in fixed):
             raise ValidationError("برای تعرفه شناور فقط قیمت دلاری وارد کنید.")
@@ -326,8 +334,10 @@ def change_model(user, conn, body):
         if any(k in data for k in (*usd, "markup_percent")):
             raise ValidationError("برای تعرفه ثابت فقط قیمت تومانی وارد کنید.")
         data.update(dict.fromkeys(usd), markup_percent=0)
+    unit = "usd" if currency == "USD" else "rial"
     if model.pricing_currency != currency and any(
-        data.get(k) is None for k in (usd if currency == "USD" else fixed)
+        data.get(f"{side}_price_per_million_{unit}") is None
+        for side in pricing.REQUIRED_SIDES
     ):
         raise ValidationError("هر دو قیمت حالت جدید را وارد کنید.")
     changes = ["ویرایش مدل" if mid else "ایجاد مدل"]

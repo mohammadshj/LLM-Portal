@@ -156,6 +156,7 @@ export default function Models() {
                 "سرویس",
                 "قابلیت‌ها",
                 "ورودی",
+                "کش",
                 "خروجی",
                 "انتشار",
                 "تنظیمات",
@@ -200,6 +201,7 @@ export default function Models() {
                   </td>
                   {[
                     m.input_price_per_million_rial,
+                    m.cached_input_price_per_million_rial ?? m.input_price_per_million_rial,
                     m.output_price_per_million_rial,
                   ].map((n, i) => (
                     <td key={i}>

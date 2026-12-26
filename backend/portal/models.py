@@ -164,6 +164,14 @@ class LanguageModel(models.Model):
         blank=True,
         validators=[MinValueValidator(0)],
     )
+    cached_input_price_per_million_usd = models.DecimalField(
+        "ورودی کش‌شده دلاری هر میلیون",
+        max_digits=18,
+        decimal_places=8,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
     output_price_per_million_usd = models.DecimalField(
         "خروجی دلاری هر میلیون",
         max_digits=18,
@@ -186,6 +194,9 @@ class LanguageModel(models.Model):
         verbose_name="گروه‌های مجاز",
     )
     input_price_per_million_rial = models.PositiveBigIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(10**12)]
+    )
+    cached_input_price_per_million_rial = models.PositiveBigIntegerField(
         null=True, blank=True, validators=[MaxValueValidator(10**12)]
     )
     output_price_per_million_rial = models.PositiveBigIntegerField(
@@ -296,6 +307,7 @@ class LanguageModel(models.Model):
             None
             in (self.input_price_per_million_usd, self.output_price_per_million_usd)
             or self.input_price_per_million_rial is not None
+            or self.cached_input_price_per_million_rial is not None
             or self.output_price_per_million_rial is not None
         ):
             raise ValidationError(
@@ -448,6 +460,10 @@ class ExchangeState(models.Model):
 
 
 class PriceSnapshot(models.Model):
+    cached_input_price_snapshot_rial = models.PositiveBigIntegerField(null=True)
+    cached_input_price_usd_snapshot = models.DecimalField(
+        max_digits=18, decimal_places=8, null=True
+    )
     pricing_currency_snapshot = models.CharField(max_length=3, null=True)
     model_name_snapshot = models.CharField(max_length=100, null=True)
     input_price_usd_snapshot = models.DecimalField(
@@ -473,6 +489,13 @@ class PriceSnapshot(models.Model):
 
 
 class Message(PriceSnapshot):
+    @property
+    def free_tariff(self):
+        return (
+            self.input_price_snapshot_rial == self.output_price_snapshot_rial == 0
+            and self.cached_input_price_snapshot_rial in (None, 0)
+        )
+
     feedback = models.CharField(
         max_length=4, blank=True, choices=[("up", "مفید"), ("down", "نامفید")]
     )

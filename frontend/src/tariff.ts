@@ -22,12 +22,14 @@ export function tariffFields(field: (name: string) => string) {
     ? {
         pricing_currency: "USD",
         input_price_per_million_usd: field("incoming"),
+        cached_input_price_per_million_usd: field("cached") || null,
         output_price_per_million_usd: field("outgoing"),
         markup_percent: field("markup"),
       }
     : {
         pricing_currency: "IRT",
         input_toman: field("input") || null,
+        cached_input_toman: field("cached") || null,
         output_toman: field("output") || null,
       };
 }

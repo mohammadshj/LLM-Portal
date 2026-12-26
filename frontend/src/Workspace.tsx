@@ -491,6 +491,7 @@ export function Workspace({
                       selectedModels.some(
                         (m) =>
                           m.input_price_per_million_rial ||
+                          m.cached_input_price_per_million_rial ||
                           m.output_price_per_million_rial,
                       )
                     }

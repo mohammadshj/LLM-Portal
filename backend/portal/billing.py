@@ -42,16 +42,35 @@ def rial(value, maximum=MAX_CREDIT):
     return int(amount)
 
 
-def calculate_cost(incoming, outgoing, input_price, output_price):
+def weighted_cost(incoming, outgoing, input_price, output_price, cached, cached_price):
+    """Keep both currencies exact until the entire request is priced."""
+    if cached_price is None:
+        cached_price = input_price
+    return (
+        (incoming - cached) * input_price
+        + cached * cached_price
+        + outgoing * output_price
+    )
+
+
+def calculate_cost(
+    incoming, outgoing, input_price, output_price, *, cached=0, cached_price=None
+):
+    if cached_price is None:
+        cached_price = input_price
     if (
         any(
             type(n) is not int or n < 0
-            for n in (incoming, outgoing, input_price, output_price)
+            for n in (incoming, outgoing, input_price, output_price, cached, cached_price)
         )
-        or max(input_price, output_price) > MAX_PRICE
+        or cached > incoming
+        or max(input_price, output_price, cached_price) > MAX_PRICE
     ):
         raise ValidationError("تعرفهٔ معتبر ورودی و خروجی برای مدل تعیین کنید.")
-    return (incoming * input_price + outgoing * output_price + 999999) // 1000000
+    total = weighted_cost(
+        incoming, outgoing, input_price, output_price, cached, cached_price
+    )
+    return (total + 999999) // 1000000
 
 
 def balance(account):
@@ -192,6 +211,7 @@ def settle(account, turn, reply, counts, source, accounted):
     if ip is None or op is None:  # Legacy in-flight row at upgrade.
         return
     incoming, outgoing = counts.incoming, counts.outgoing
+    cached = counts.cached or 0
     unsplit = accounted - (incoming or 0) - (outgoing or 0)
     effective_in = effective_out = None
     calculated = None
@@ -201,7 +221,14 @@ def settle(account, turn, reply, counts, source, accounted):
         rest = max(0, unsplit - known_output)
         effective_in = (incoming or 0) + (rest if ip <= op else 0)
         effective_out = (outgoing or 0) + known_output + (rest if ip > op else 0)
-        calculated = calculate_cost(effective_in, effective_out, ip, op)
+        calculated = calculate_cost(
+            effective_in,
+            effective_out,
+            ip,
+            op,
+            cached=cached,
+            cached_price=reply.cached_input_price_snapshot_rial,
+        )
         if unsplit or (source == "reported" and counts.total and incoming is None):
             source = "partial"
     hold = reply.reserved_credit_rial
@@ -221,7 +248,7 @@ def settle(account, turn, reply, counts, source, accounted):
     from .pricing import posting_snapshot
 
     return CreditTransaction.objects.create(
-        **posting_snapshot(reply, effective_in, effective_out),
+        **posting_snapshot(reply, effective_in, effective_out, cached),
         user_id=account.user_id,
         model_id=reply.model_id,
         kind="usage",

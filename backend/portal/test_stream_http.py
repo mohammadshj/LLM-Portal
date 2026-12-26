@@ -233,6 +233,7 @@ class StreamHTTPTests(TransactionTestCase):
                 input_price_per_million_rial=None,
                 output_price_per_million_rial=None,
                 input_price_per_million_usd=2,
+                cached_input_price_per_million_usd=1,
                 output_price_per_million_usd=8,
                 markup_percent=markup,
             )
@@ -246,7 +247,9 @@ class StreamHTTPTests(TransactionTestCase):
         async def provider(*args):
             yield ProviderEvent(kind="delta", text="first")
             await gate.wait()
-            yield ProviderEvent(kind="usage", input_tokens=10, output_tokens=10)
+            yield ProviderEvent(
+                kind="usage", input_tokens=10, output_tokens=10, cached_input_tokens=4
+            )
             yield ProviderEvent(kind="done")
 
         chat = self.chats[0]
@@ -255,6 +258,9 @@ class StreamHTTPTests(TransactionTestCase):
                 await stream.until("delta")
                 await sync_to_async(set_price)(155000, 10)
                 gate.set()
+                event = await stream.until("model_done")
+                self.assertEqual(event["billing"]["cached_input_price_snapshot_rial"], 1500000)
+                self.assertEqual(event["billing"]["cost_rial"], 144)
                 await stream.until("done")
         tx = await CreditTransaction.objects.aget(kind="usage")
         self.assertEqual(
@@ -263,7 +269,7 @@ class StreamHTTPTests(TransactionTestCase):
                 tx.markup_percent_snapshot,
                 tx.amount_rial,
             ),
-            (1500000, 0, -150),
+            (1500000, 0, -144),
         )
 
     async def test_three_active_chats_stop_one_idle_provider(self):

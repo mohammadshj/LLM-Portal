@@ -222,6 +222,12 @@ export function ModelDetails({
         : null,
     ],
     [
+      "ورودی کش‌شده هر میلیون",
+      showTariffs && priced(m) && m.cached_input_price_per_million_rial != null
+        ? money(m.cached_input_price_per_million_rial)
+        : null,
+    ],
+    [
       "خروجی هر میلیون",
       showTariffs
         ? priced(m)

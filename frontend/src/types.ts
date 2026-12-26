@@ -77,6 +77,7 @@ export type Model = {
   provider_group?: string;
   available?: boolean;
   input_price_per_million_rial: number | null;
+  cached_input_price_per_million_rial?: number | null;
   output_price_per_million_rial: number | null;
   reasoning_profile: ReasoningProfile;
   id: number;
@@ -104,6 +105,7 @@ export type Message = {
   cached_input_tokens?: number | null;
   limited_output_tokens?: number | null;
   input_price_snapshot_rial?: number | null;
+  cached_input_price_snapshot_rial?: number | null;
   output_price_snapshot_rial?: number | null;
   free_tariff?: boolean;
   cost_rial?: number | null;

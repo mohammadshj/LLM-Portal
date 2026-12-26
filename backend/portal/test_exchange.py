@@ -339,6 +339,25 @@ class PricingTests(TestCase):
         ).decode()
         self.assertIn("0.012", csv)
 
+    def test_cached_price_raw_cost_and_markup_are_frozen(self):
+        self.manual(150000)
+        self.model.cached_input_price_per_million_usd = Decimal("0.5")
+        self.model.markup_percent = 10
+        self.model.save()
+        row = self.client.get("/api/models/").json()[0]
+        self.assertEqual(row["cached_input_price_per_million_rial"], 825000)
+        self.assertNotIn("cached_input_price_per_million_usd", row)
+        reply = self.reserve()[1][0].reply
+        self.model.cached_input_price_per_million_usd = 0
+        self.model.save()
+        finish_reply(reply.pk, "completed", "ok", Usage(2000, 1000, 3000, cached=1200))
+        tx = CreditTransaction.objects.get(kind="usage")
+        self.assertEqual(tx.cached_input_price_usd_snapshot, Decimal("0.5"))
+        self.assertEqual(tx.cached_input_price_snapshot_rial, 825000)
+        self.assertEqual(tx.raw_cost_usd, Decimal("0.0102"))
+        self.assertEqual(tx.raw_cost_rial, 15300)
+        self.assertEqual(tx.amount_rial, -16830)
+
     def test_one_quote_for_comparison(self):
         SystemSettings.objects.update_or_create(
             pk=1, defaults={"enable_model_comparison": True}
@@ -366,11 +385,13 @@ class PricingTests(TestCase):
         preview = self.client.post(
             PATH,
             dict(
-                action="preview", confirm=True, incoming="2", outgoing="8", markup="10"
+                action="preview", confirm=True, incoming="2", outgoing="8",
+                cached="0.5", markup="10",
             ),
             format="json",
         )
         self.assertEqual(preview.json()["incoming"], [3000000, 3300000])
+        self.assertEqual(preview.json()["cached"], [750000, 825000])
 
         def edit(**data):
             return self.client.post(
@@ -384,6 +405,11 @@ class PricingTests(TestCase):
             )
 
         self.assertEqual(edit(pricing_currency="IRT").status_code, 400)
+        self.assertEqual(edit(cached_input_toman="1").status_code, 400)
+        self.assertEqual(edit(cached_input_price_per_million_usd="-1").status_code, 400)
+        self.assertEqual(edit(cached_input_price_per_million_usd="0.1").status_code, 200)
+        self.model.refresh_from_db()
+        self.assertEqual(self.model.cached_input_price_per_million_usd, Decimal("0.1"))
         self.assertEqual(edit(pricing_currency="USD", input_toman="5").status_code, 400)
         self.assertEqual(
             edit(pricing_currency="USD", markup_percent="1001").status_code, 400
@@ -397,6 +423,11 @@ class PricingTests(TestCase):
         self.model.refresh_from_db()
         self.assertEqual(self.model.output_price_per_million_rial, 25)
         self.assertIsNone(self.model.input_price_per_million_usd)
+        self.assertIsNone(self.model.cached_input_price_per_million_usd)
+        for price, expected in [("1.2", 12), ("0", 0), (None, None)]:
+            self.assertEqual(edit(cached_input_toman=price).status_code, 200)
+            self.model.refresh_from_db()
+            self.assertEqual(self.model.cached_input_price_per_million_rial, expected)
 
     def test_expired_quote_and_irt_existence_without_worker(self):
         self.manual(150000)
@@ -447,18 +478,21 @@ class PricingTests(TestCase):
                 **body,
                 "pricing_currency": "IRT",
                 "input_toman": "3",
+                "cached_input_toman": "0.1",
                 "output_toman": "4",
             },
         )
         self.assertEqual(r.status_code, 302)
         self.model.refresh_from_db()
         self.assertEqual(self.model.input_price_per_million_rial, 30)
+        self.assertEqual(self.model.cached_input_price_per_million_rial, 1)
         r = self.client.post(
             path,
             {
                 **body,
                 "pricing_currency": "USD",
                 "input_price_per_million_usd": "2.2",
+                "cached_input_price_per_million_usd": "0",
                 "output_price_per_million_usd": "8",
                 "markup_percent": "3",
             },
@@ -467,6 +501,8 @@ class PricingTests(TestCase):
         self.model.refresh_from_db()
         self.assertIsNone(self.model.input_price_per_million_rial)
         self.assertEqual(self.model.input_price_per_million_usd, Decimal("2.2"))
+        self.assertIsNone(self.model.cached_input_price_per_million_rial)
+        self.assertEqual(self.model.cached_input_price_per_million_usd, 0)
 
 
 class UpgradeTests(TransactionTestCase):
@@ -535,7 +571,7 @@ class UpgradeTests(TransactionTestCase):
         grant = CreditTransaction.objects.get(pk=ledger.pk)
         self.assertEqual(grant.amount_rial, 500)
         self.assertIsNone(grant.exchange_rate_id)
-        finish_reply(reply.pk, "completed", "ok", (10, 5))
+        finish_reply(reply.pk, "completed", "ok", Usage(10, 5, 15, cached=7))
         self.assertEqual(
             CreditTransaction.objects.get(reply_id=reply.pk).amount_rial, -10
         )

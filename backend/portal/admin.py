@@ -354,7 +354,7 @@ class CatalogAdmin(admin.ModelAdmin):
         # Do not write a stale catalog snapshot back when an operator edits another field.
         if change:
             fields = [f.name for f in obj._meta.fields if f.name in form.changed_data]
-            for side in ("input", "output"):
+            for side in pricing.SIDES:
                 if side + "_toman" in form.changed_data:
                     fields.append(side + "_price_per_million_rial")
             if isinstance(obj, LanguageModel) and set(fields).intersection(
@@ -459,12 +459,16 @@ class LanguageModelAdmin(CatalogAdmin):
             )
         )
 
-    @admin.display(description="ورودی / خروجی (تومان برای یک میلیون)")
+    @admin.display(description="ورودی / کش / خروجی (تومان برای یک میلیون)")
     def prices(self, obj):
         q = pricing.PriceBook().quote(obj)
         if q.status != "ok":
             return "تعرفه در دسترس نیست"
-        return f"{obj.pricing_currency} · {billing.toman(q.incoming)} / {billing.toman(q.outgoing)}"
+        cached = q.incoming if q.cached is None else q.cached
+        return (
+            f"{obj.pricing_currency} · {billing.toman(q.incoming)} / "
+            f"{billing.toman(cached)} / {billing.toman(q.outgoing)}"
+        )
 
     @admin.display(description="کاربران / درخواست / مصرف (تومان)")
     def model_stats(self, obj):
@@ -483,12 +487,17 @@ class LanguageModelAdmin(CatalogAdmin):
                 "fields": [
                     "pricing_currency",
                     "input_toman",
+                    "cached_input_toman",
                     "output_toman",
                     "input_price_per_million_usd",
+                    "cached_input_price_per_million_usd",
                     "output_price_per_million_usd",
                     "markup_percent",
                 ],
-                "description": "درصد افزوده روی هزینه خام اعمال می‌شود و با حاشیه سود نسبت به فروش تفاوت دارد.",
+                "description": (
+                    "تعرفهٔ کش اختیاری است. خالی یعنی نرخ ورودی و صفر یعنی کش رایگان. "
+                    "درصد افزوده روی هزینه خام اعمال می‌شود و با حاشیه سود نسبت به فروش تفاوت دارد."
+                ),
             },
         ),
         (

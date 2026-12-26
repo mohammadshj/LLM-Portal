@@ -198,6 +198,42 @@ class BillingTests(TestCase):
             with self.assertRaises(ValidationError):
                 billing.rial(invalid)
 
+    def test_cached_input_is_a_subset_rounded_once(self):
+        for price, expected in [(None, 3), (0, 1), (100000, 1), (200000, 2), (1000000, 5)]:
+            with self.subTest(price=price):
+                self.assertEqual(
+                    billing.calculate_cost(
+                        5, 1, 500000, 100000, cached=4, cached_price=price
+                    ),
+                    expected,
+                )
+        for cached, price in [(6, 0), (-1, 0), (1, -1), (1, billing.MAX_PRICE + 1)]:
+            with self.assertRaises(ValidationError):
+                billing.calculate_cost(5, 1, 1, 1, cached=cached, cached_price=price)
+
+    def test_cache_price_reservation_and_free_cache_snapshot(self):
+        self.credit("grant", 100000)
+        LanguageModel.objects.filter(pk=self.ids[0]).update(
+            cached_input_price_per_million_rial=0
+        )
+        LanguageModel.objects.filter(pk=self.ids[1]).update(
+            input_price_per_million_rial=0, output_price_per_million_rial=0,
+            cached_input_price_per_million_rial=2000000,
+        )
+        _, jobs = self.reserve()
+        first, second = [job.reply for job in jobs]
+        self.assertEqual(second.reserved_credit_rial, second.input_bound * 2)
+        self.assertFalse(second.free_tariff)
+        LanguageModel.objects.update(cached_input_price_per_million_rial=None)
+        for reply in (first, second):
+            finish_reply(reply.pk, "completed", "ok", Usage(10, 2, 12, cached=6))
+        postings = CreditTransaction.objects.filter(kind="usage").order_by("model_id")
+        self.assertEqual(
+            list(postings.values_list("amount_rial", "cached_input_price_snapshot_rial")),
+            [(-30, 0), (-12, 2000000)],
+        )
+        self.assertEqual(self.account().credit_reserved_rial, 0)
+
     def test_admission_estimate_and_model_pricing(self):
         with self.assertRaises(InvalidRequest):
             self.reserve()

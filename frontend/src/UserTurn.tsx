@@ -128,24 +128,22 @@ export function UserTurn({
                 disabled={actions.locked || !replies.length}
                 onChange={(e) => setUseComposer(e.target.checked)}
               />{" "}
-              {actions.comparisonEnabled
-                ? "استفاده از مدل‌ها و تنظیمات کادر ارسال"
-                : "استفاده از مدل و تنظیمات کادر ارسال"}
+              استفاده از تنظیمات استدلال فعلی
             </label>
           )}
           {changeModels && hasImages && !actions.canUseImages && (
             <small role="alert">
-              برای این تصاویر، مدل دارای بینایی انتخاب کنید.
+              مدل این گفتگو از این تصاویر پشتیبانی نمی‌کند.
             </small>
           )}
           {needsComposer && (
-            <small>این نسخه با مدل انتخابی کادر ارسال پاسخ می‌گیرد.</small>
+            <small>این نسخه با مدل فعلی گفتگو پاسخ می‌گیرد.</small>
           )}
           <small>
             {(changeModels
               ? actions.selectedNames
               : replies.map((r) => r.model_name).join("، ")) ||
-              "یک مدل در کادر ارسال انتخاب کنید."}
+              "مدل این گفتگو در دسترس نیست."}
           </small>
           <div>
             <button

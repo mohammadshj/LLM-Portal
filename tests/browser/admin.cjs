@@ -29,7 +29,7 @@ async function run() {
     await label("نام کاربری").fill(who);
     await label("رمز عبور").fill(password);
     await page.locator("form button.primary").click();
-    await page.locator("#prompt").waitFor();
+    await page.locator(".chat-start").waitFor();
   }
   async function shot(file) {
     if (env.PORTAL_SCREENSHOTS)
@@ -47,6 +47,7 @@ async function run() {
     group = "team-" + Date.now();
   try {
     await login(env.PROVIDER_TEST_ADMIN, env.PROVIDER_TEST_PASSWORD);
+    await page.locator(".start-model:enabled").first().click();
     await page.locator("#prompt").fill("پیش‌نویس مدیریت");
     await page.locator('a.nav-item[href="/medical-models"]').click();
     await page.locator(".model-link").first().click();

@@ -21,6 +21,24 @@ const path = require("node:path");
     async function visible(selector) {
       await page.locator(selector).first().waitFor();
     }
+    const infoLinks = ["راهنما", "درباره ما", "تماس با ما"];
+    async function checkFooter() {
+      const footer = page.getByRole("navigation", { name: "پیوندهای پورتال" });
+      for (const name of infoLinks) {
+        const button = footer.getByRole("button", { name, exact: true });
+        await button.click();
+        const dialog = page.getByRole("dialog", { name, exact: true });
+        await dialog.waitFor();
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
+    async function checkSidebar() {
+      const sidebar = page.locator(".portal-sidebar");
+      await sidebar.waitFor();
+      for (const name of infoLinks)
+        assert.equal(await sidebar.getByRole("button", { name }).count(), 0);
+    }
     async function capture(name) {
       if (process.env.PORTAL_SCREENSHOTS)
         await page.screenshot({
@@ -65,6 +83,8 @@ const path = require("node:path");
       .waitFor();
     await page.evaluate(() => localStorage.removeItem("portal-theme"));
     await page.reload();
+    await checkSidebar();
+    await checkFooter();
     for (const name of ["داده‌های بنچمارک", "ارزیابی و مقایسه"]) {
       await page.getByRole("button", { name, exact: true }).click();
       await page.getByRole("dialog").getByText("به‌زودی").waitFor();
@@ -83,11 +103,15 @@ const path = require("node:path");
     await page.goBack();
     await visible(".model-card");
     const count = await page.locator(".model-card").count();
+    assert.equal(await page.locator(".model-cover").count(), count);
+    await page.locator(".model-cover .model-thumbnail").first().evaluate((img) => img.decode());
+    await page.locator(".model-cover .medical-logo img").first().evaluate((img) => img.decode());
     const search = page.getByRole("searchbox", {
       name: "جستجوی مدل یا توسعه‌دهنده",
     });
     await page.getByRole("button", { name: "نمای فهرست" }).click();
     assert.equal(new URL(page.url()).searchParams.get("view"), "list");
+    assert.equal(await page.locator(".model-cover").count(), 0);
     await search.fill("مدیترون");
     await page.getByRole("heading", { name: "Meditron", exact: true }).click();
     await page.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
@@ -127,6 +151,26 @@ const path = require("node:path");
     );
     await page.goto(base + "/medical-models/pmc-llama");
     await visible(".model-banner");
+    const download = page.getByRole("link", { name: "دانلود مشخصات کامل مدل" });
+    const [report] = await Promise.all([
+      page.waitForEvent("download"),
+      download.click(),
+    ]);
+    assert.equal(report.suggestedFilename(), "pmc-llama.pdf");
+    assert.equal(await report.failure(), null);
+    const preview = page.locator(".catalog-preview button");
+    await preview.click();
+    const viewer = page.getByRole("dialog", { name: /PMC-LLaMA/ });
+    await viewer.locator("img").evaluate((image) => image.decode());
+    assert.equal(
+      await viewer.locator("img").getAttribute("src"),
+      await preview.locator("img").getAttribute("src"),
+    );
+    await viewer.getByRole("button", { name: "بزرگ‌نمایی" }).click();
+    await viewer.locator('img[data-zoom="true"]').waitFor();
+    await page.keyboard.press("Escape");
+    await viewer.waitFor({ state: "hidden" });
+    assert.ok(await preview.evaluate((el) => document.activeElement === el));
     assert.equal(await page.locator(".launch-chat").count(), 0);
     assert.doesNotMatch(
       await page.locator(".model-detail").innerText(),
@@ -166,6 +210,16 @@ const path = require("node:path");
           assert.ok(await homeLink.isVisible());
           if (route !== "/") assert.ok(await catalogLink.isVisible());
           if (route === "/medical-models") {
+            assert.ok(
+              await page.locator(".model-card").evaluateAll((cards) =>
+                cards.every((card) => {
+                  const cover = card.querySelector(".model-cover");
+                  return cover && cover.clientWidth >= card.clientWidth - 2 &&
+                    cover.clientHeight > 100 && card.scrollWidth <= card.clientWidth;
+                }),
+              ),
+              "Card cover layout at " + width,
+            );
             assert.ok(
               await crumbs.evaluate((nav) =>
                 [...nav.querySelectorAll("a")].every(
@@ -220,7 +274,9 @@ const path = require("node:path");
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base);
+    await checkFooter();
     await page.getByRole("button", { name: "باز کردن منوی پورتال" }).click();
+    await checkSidebar();
     await page
       .getByRole("dialog")
       .getByRole("link", { name: "گفتگو با مدل‌ها" })

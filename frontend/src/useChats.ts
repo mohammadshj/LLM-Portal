@@ -2,7 +2,7 @@ import { composeMessages, type LiveTurn } from "./composeMessages";
 import { type DraftImage, visionAllowed } from "./attachmentRules";
 import type { Credit, ChatImage } from "./types";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { reconcileSelection } from "./preferences";
+import { conversationModels } from "./preferences";
 import { api, ModelAccessError, uploadImage } from "./api";
 import { ready, selectionFor } from "./reasoning";
 import { streamChat } from "./stream";
@@ -16,15 +16,12 @@ import type {
 } from "./types";
 
 export type Revision = {
-  onlyModel?: number;
   question: Message;
   content: string;
   replies: Message[];
   changeModels: boolean;
 };
 type Chat = {
-  mode?: "chat" | "compare";
-  single?: number[];
   prompt: string;
   uploads?: DraftImage[];
   selection?: number[];
@@ -150,8 +147,6 @@ export function useChats(
     for (const [id, chat] of Object.entries(next)) {
       next[Number(id)] = {
         ...chat,
-        single: reconcileSelection(chat.single, allowed),
-        selection: reconcileSelection(chat.selection, allowed, 2),
         thinking: Object.fromEntries(
           Object.entries(chat.thinking ?? {}).filter(([id]) =>
             allowed.has(Number(id)),
@@ -276,6 +271,7 @@ export function useChats(
       edit(id, (c) => ({
         ...c,
         detail,
+        selection: c.selection ?? conversationModels(detail.messages),
         readError: undefined,
         loading: false,
         live: detail.active_request_id === c.live?.id ? c.live : undefined,
@@ -304,11 +300,10 @@ export function useChats(
       replace(next);
     }
   }
-  function newChat(modelId?: number) {
+  function newChat(selection?: number[]) {
     discardUnsentDraft();
     const id = nextDraft.current--;
-    if (modelId != null)
-      edit(id, (c) => ({ ...c, mode: "chat", single: [modelId] }));
+    if (selection) edit(id, (c) => ({ ...c, selection }));
     setActiveId(id);
   }
   function open(id: number) {
@@ -352,6 +347,14 @@ export function useChats(
   async function send(selected: Model[], revision?: Revision) {
     const source = activeId;
     const state = current.current[source] ?? empty;
+    // Never send a subset or substitute another model after a catalog refresh.
+    const bound = state.selection;
+    if (
+      !bound?.length ||
+      selected.length !== bound.length ||
+      selected.some((m, index) => m.id !== bound[index])
+    )
+      return;
     const content = (revision?.content ?? state.prompt).trim();
     const inherit = revision && !revision.changeModels;
     const uploads = state.uploads ?? [];
@@ -378,6 +381,14 @@ export function useChats(
       state.loading ||
       state.detail?.active_request_id ||
       sends.current.has(source)
+    )
+      return;
+    if (
+      inherit &&
+      (!revision.replies.length ||
+        revision.replies.some(
+          (m) => m.model_id == null || !bound.includes(m.model_id),
+        ))
     )
       return;
     const run: ActiveSend = {
@@ -471,11 +482,7 @@ export function useChats(
         run.conversation,
         {
           content,
-          model_ids: inherit
-            ? revision.onlyModel
-              ? [revision.onlyModel]
-              : undefined
-            : selected.map((m) => m.id),
+          model_ids: targets.map((m) => m.id),
           reasoning: inherit ? undefined : reasoning,
           edit_of: revision?.question.id,
           image_ids: images.length ? images.map((i) => i.id) : undefined,
@@ -631,12 +638,6 @@ export function useChats(
       edit(activeId, (c) => ({
         ...c,
         thinking: { ...c.thinking, [id]: level },
-      })),
-    setMode: (mode: "chat" | "compare", selection: number[]) =>
-      edit(activeId, (c) => ({
-        ...c,
-        mode,
-        ...(mode === "chat" ? { single: selection } : { selection }),
       })),
     setFeedback: (
       chatId: number,

@@ -223,32 +223,32 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
           path: path.join(process.env.PORTAL_SCREENSHOTS, name + ".png"),
         });
     };
-    await page.locator(".hero").waitFor();
+    await page.locator(".start-model").first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.getByRole("link", { name: "صفحه اصلی پورتال" }).click();
-    await page.getByRole("link", { name: user, exact: true }).click();
-    await page.locator(".hero").waitFor();
+    await page.locator('a.nav-item[href="/chat"]').click();
+    await page.locator(".start-model").first().waitFor();
     await capture("workspace");
-    const modeSwitch = page.getByRole("group", { name: "حالت گفتگو" });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const modelCard = (model) => button(user + " " + model);
     async function refreshComparison(enabled) {
       setComparison(enabled);
+      const refreshed = page.waitForResponse((r) =>
+        r.url().endsWith("/api/auth/me/"),
+      );
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await modeSwitch.waitFor({ state: enabled ? "visible" : "hidden" });
+      assert.equal(
+        (await (await refreshed).json()).enable_model_comparison,
+        enabled,
+      );
     }
-    assert.equal(await modeSwitch.count(), 0);
-    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
-    const single = page.getByRole("radio", {
-      name: user + " fast",
-      exact: true,
-    });
-    await single.check();
-    await page
-      .getByRole("radio", { name: user + " slow", exact: true })
-      .check();
-    assert.equal(await single.isChecked(), false);
-    assert.equal(await page.getByRole("radio", { checked: true }).count(), 1);
-    await page.getByRole("button", { name: "انجام شد" }).click();
+    assert.equal(await button("مقایسه مدل‌ها").count(), 0);
+    assert.equal(await page.locator("#prompt").count(), 0);
     await refreshComparison(true);
+    await button("مقایسه مدل‌ها").waitFor();
+    await modelCard("slow").click();
+    assert.equal(await button("انتخاب مدل").count(), 0);
+    assert.equal(await button("مقایسه مدل‌ها").count(), 0);
     await page.getByRole("button", { name: /بازنویسی متن/ }).click();
     assert.ok(
       (await page.locator("#prompt").inputValue()).includes("بازنویسی"),
@@ -261,35 +261,19 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
         await page
           .getByRole("button", { name: "مقایسه مدل‌ها", exact: true })
           .click();
-      await page
-        .getByRole("button", { name: "انتخاب مدل", exact: true })
-        .click();
-      const role = models.length === 1 ? "radio" : "checkbox";
-      await page
-        .getByRole(role, { name: user + " fast", exact: true })
-        .waitFor();
-      while (
-        role === "checkbox" &&
-        (await page.getByRole(role, { checked: true }).count())
-      ) {
-        await page.getByRole(role, { checked: true }).first().uncheck();
-      }
-      const filter = page.getByRole("textbox", { name: "جست‌وجوی مدل" });
+      const filter = page.getByLabel("جست‌وجوی مدل");
       await filter.fill(user);
-      assert.equal(await page.getByRole(role).count(), catalogSize);
+      assert.equal(await page.locator(".start-model").count(), catalogSize);
       await filter.fill("");
-      for (const model of models) {
-        await page
-          .getByRole(role, { name: user + " " + model, exact: true })
-          .check();
-      }
+      for (const model of models) await modelCard(model).click();
       if (models.length === 3)
         assert.ok(
           await page
-            .getByRole("checkbox", { checked: false })
+            .locator('.start-model[aria-pressed="false"]')
             .evaluateAll((els) => els.every((el) => el.disabled)),
         );
-      await page.getByText("تنظیمات استدلال", { exact: true }).click();
+      if (models.length > 1) await button("شروع مقایسه").click();
+      await button("تنظیمات استدلال").click();
       for (const model of models) {
         if (model === "failure") {
           await page
@@ -498,7 +482,9 @@ SystemSettings.objects.update_or_create(pk=1,defaults={"enable_model_comparison"
           "overflow " + width,
         );
         if (width === 320) {
-          await page.getByRole("button", { name: "باز کردن منوی پورتال" }).click();
+          await page
+            .getByRole("button", { name: "باز کردن منوی پورتال" })
+            .click();
           await page.getByRole("dialog").waitFor();
           await page.keyboard.press("Escape");
           assert.equal(
@@ -792,19 +778,15 @@ print(json.dumps(Message.objects.get(conversation__user__username=params["user"]
       const phone = await touch.newPage();
       phone.on("pageerror", (e) => errors.push(e.message));
       await phone.goto(base + "/chat");
+      await phone.getByLabel("جست‌وجوی مدل").fill(user);
+      assert.equal(await phone.locator(".start-model").count(), 3);
+      await phone
+        .getByRole("button", { name: user + " fast", exact: true })
+        .tap();
       const draft = phone.getByLabel("پیام شما", { exact: true });
       await draft.fill("خط اول");
       await draft.press("Enter");
       assert.equal(await draft.inputValue(), "خط اول\n");
-      await phone
-        .getByRole("button", { name: "انتخاب مدل", exact: true })
-        .tap();
-      await phone
-        .getByRole("dialog")
-        .getByRole("textbox", { name: "جست‌وجوی مدل" })
-        .fill(user);
-      assert.equal(await phone.getByRole("radio").count(), 3);
-      await phone.getByRole("button", { name: "انجام شد" }).tap();
       await phone.locator(".account-trigger").tap();
       await phone.getByRole("button", { name: "تاریخچه گفتگوها" }).tap();
       await phone.getByRole("button", { name: A, exact: true }).tap();
@@ -841,34 +823,15 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
     await page
       .getByRole("button", { name: "مقایسه مدل‌ها", exact: true })
       .click();
-    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
-    while (await page.getByRole("checkbox", { checked: true }).count()) {
-      await page.getByRole("checkbox", { checked: true }).first().uncheck();
-    }
-    const unknown = page.getByRole("checkbox", {
-      name: user + " unknown",
-      exact: true,
-    });
-    await unknown.check();
-    assert.equal(await page.getByRole("combobox").count(), 0);
-    await unknown.uncheck();
-    const fixed = page.getByRole("checkbox", {
-      name: user + " fixed",
-      exact: true,
-    });
-    const toggle = page.getByRole("checkbox", {
-      name: user + " toggle",
-      exact: true,
-    });
-    await fixed.check();
-    await toggle.check();
-    await page.getByText("تنظیمات استدلال", { exact: true }).click();
+    await modelCard("unknown").click();
+    assert.ok(await button("شروع مقایسه").isDisabled());
+    await modelCard("unknown").click();
+    for (const model of ["fixed", "toggle", "range"])
+      await modelCard(model).click();
+    assert.ok(await modelCard("unknown").isDisabled());
+    await button("شروع مقایسه").click();
+    await button("تنظیمات استدلال").click();
     await page.getByText("استدلال برای این مدل اجباری است.").waitFor();
-    const range = page.getByRole("checkbox", {
-      name: user + " range",
-      exact: true,
-    });
-    await range.check();
     const slider = page.getByRole("slider", {
       name: "بودجهٔ استدلال " + user + " range",
     });
@@ -882,35 +845,26 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
         .inputValue(),
       "256",
     );
-    await range.uncheck();
     const switcher = page.getByRole("switch", {
       name: "فعال‌سازی استدلال " + user + " toggle",
     });
     await switcher.check();
-    await page.getByText("تنظیمات استدلال", { exact: true }).click();
-    await fixed.uncheck();
-    await toggle.uncheck();
-    await page
-      .getByRole("checkbox", { name: user + " catalog", exact: true })
-      .check();
-    await page.getByText("تنظیمات استدلال", { exact: true }).click();
+    await button("انجام شد").click();
+    await button("گفتگوی تازه").click();
+    await modelCard("catalog").click();
+    await button("تنظیمات استدلال").click();
     const effort = page.getByRole("combobox", {
       name: "شدت استدلال " + user + " catalog",
     });
     await effort.click();
     assert.deepEqual(
-      await page.getByRole("listbox")
+      await page
+        .getByRole("listbox")
         .getByRole("option")
         .evaluateAll((nodes) => nodes.map((el) => el.dataset.value)),
       ["", "minimal", "medium", "xhigh"],
     );
     await page.getByRole("listbox").locator('[data-value="xhigh"]').click();
-    await page.getByRole("button", { name: "انجام شد" }).click();
-    await page.getByRole("button", { name: "گفتگو", exact: true }).click();
-    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
-    await page
-      .getByRole("radio", { name: user + " catalog", exact: true })
-      .check();
     await page.getByRole("button", { name: "انجام شد" }).click();
     const title = "مدل کشف‌شده";
     await page.locator("#prompt").fill(title);
@@ -942,7 +896,11 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
     await page.getByRole("button", { name: "نسخهٔ قدیمی‌تر" }).waitFor();
     assert.equal(await page.locator(".composer-area > :not(form)").count(), 0);
     assert.equal(
-      await page.locator('.portal-bar .theme-toggle, .portal-bar [aria-label="گزارش مصرف"]').count(),
+      await page
+        .locator(
+          '.portal-bar .theme-toggle, .portal-bar [aria-label="گزارش مصرف"]',
+        )
+        .count(),
       0,
     );
     await page.locator(".account-trigger").click();
@@ -980,38 +938,13 @@ Account.objects.get(user__username=params["user"]).allowed_models.set(conn.model
       await page.locator(".revision-editor input[type=checkbox]").count(),
       0,
     );
-    const edited = "ویرایش تک‌مدلی";
-    await page
-      .getByRole("textbox", { name: "متن ویرایش‌شدهٔ پیام" })
-      .fill(edited);
-    const wireRequest = page.waitForRequest(
-      (r) => r.url().endsWith("/stream/") && r.method() === "POST",
-    );
-    await page.getByRole("button", { name: "ذخیره و ارسال" }).click();
-    const wire = (await wireRequest).postDataJSON();
-    assert.equal(wire.model_ids.length, 1);
-    assert.ok(wire.edit_of);
-    await until(
-      () =>
-        records.some(
-          (r) => r.event === "started" && r.task.startsWith(edited + "/"),
-        ),
-      "single-model edit never reached provider",
-    );
-    const task = records.find(
-      (r) => r.event === "started" && r.task.startsWith(edited + "/"),
-    ).task;
-    release(task + "/answer");
-    release(task);
-    await cards.filter({ hasText: "LAST[" + task + "]" }).waitFor();
-    await stop.waitFor({ state: "hidden" });
-    assert.equal(await cards.count(), 1);
-    await page.getByRole("button", { name: "نسخهٔ قدیمی‌تر" }).click();
-    await until(
-      async () => (await cards.count()) === 2,
-      "archived replies missing",
-    );
-    assert.equal(await modeSwitch.count(), 0);
+    // Losing comparison access must never convert a saved comparison to one model.
+    await page.getByLabel("متن ویرایش‌شدهٔ پیام").fill("ویرایش مقایسه");
+    await button("شروع گفتگوی تازه").waitFor();
+    assert.ok(await button("ذخیره و ارسال").isDisabled());
+    assert.equal(await cards.count(), 2);
+    await button("انصراف").click();
+    assert.equal(await button("مقایسه مدل‌ها").count(), 0);
     function setGrants(ids) {
       django(
         `
@@ -1030,15 +963,18 @@ account.allowed_models.set(LanguageModel.objects.filter(connection__name=params[
     }
     setGrants(["slow"]);
     await refreshCatalog();
-    await page
-      .locator(".chips .chip")
-      .filter({ hasText: user + " slow" })
-      .waitFor();
-    await page.getByRole("button", { name: "انتخاب مدل", exact: true }).click();
-    assert.equal(await page.getByRole("radio").count(), 1);
-    assert.equal(await page.getByRole("radio").isChecked(), true);
-    await page.getByRole("button", { name: "انجام شد" }).click();
-    // Revoke server-side while the open picker still has its last catalog.
+    await button("شروع گفتگوی تازه").waitFor();
+    assert.equal(await page.locator("#prompt").count(), 0);
+    await cards.first().getByTitle("عملیات پاسخ").click();
+    assert.ok(await button("تولید مجدد پاسخ").isDisabled());
+    await page.keyboard.press("Escape");
+    await cards.first().getByTitle("کپی پاسخ").click();
+    await cards.first().locator(".copy-action").getByText("کپی شد").waitFor();
+    await button("گفتگوی تازه").click();
+    await modelCard("slow").waitFor();
+    assert.equal(await page.locator(".start-model").count(), 1);
+    await modelCard("slow").click();
+    // Revoke server-side while the draft still has its last catalog.
     setGrants([]);
     await page.locator("#prompt").fill("بدون مجوز");
     const callsBeforeDenial = records.filter(
@@ -1061,16 +997,12 @@ account.allowed_models.set(LanguageModel.objects.filter(connection__name=params[
       records.filter((r) => r.event === "started").length,
       callsBeforeDenial,
     );
-    await page.getByText(/به هیچ مدل فعالی دسترسی ندارید/).waitFor();
+    await button("شروع گفتگوی تازه").waitFor();
+    assert.equal(await page.locator("#prompt").count(), 0);
+    setGrants(["slow"]);
+    await refreshCatalog();
+    await page.locator("#prompt").waitFor();
     assert.equal(await page.locator("#prompt").inputValue(), "بدون مجوز");
-    assert.ok(await page.locator(".send").isDisabled());
-    await cards.first().getByTitle("عملیات پاسخ").click();
-    assert.ok(
-      await page.getByRole("button", { name: "تولید مجدد پاسخ" }).isDisabled(),
-    );
-    await page.keyboard.press("Escape");
-    await cards.first().getByTitle("کپی پاسخ").click();
-    await cards.first().locator(".copy-action").getByText("کپی شد").waitFor();
     // Change only this disposable test account to exercise the real admin report.
     django(`from django.contrib.auth.models import User
 User.objects.filter(username=params["user"]).update(is_staff=True,is_superuser=True)`);

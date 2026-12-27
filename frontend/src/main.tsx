@@ -72,14 +72,17 @@ function App() {
     else if (!admin) setWorked(true);
   }, [admin, user]);
   // Notify catalog filters even when only the query string changes.
-  function go(to: string) {
-    if (location.href !== new URL(to, location.href).href)
-      history.pushState(null, "", to);
+  function go(to: string, replace = false) {
+    if (location.href !== new URL(to, location.href).href) {
+      if (replace) history.replaceState(null, "", to);
+      else history.pushState(null, "", to);
+    }
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
   const legacyReport =
     path === "/" && new URLSearchParams(location.search).has("billing");
-  const screen = legacyReport ? "/chat" : path;
+  const comparisonRoute = path === "/chat/compare";
+  const screen = legacyReport || comparisonRoute ? "/chat" : path;
   const requiresLogin = admin || screen === "/chat";
   useEffect(() => {
     if (requiresLogin && !user) {
@@ -229,6 +232,7 @@ function App() {
             }
           >
             <Workspace
+              comparisonRoute={comparisonRoute}
               themeChoice={choice}
               selectTheme={select}
               initialUser={user}

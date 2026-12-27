@@ -33,16 +33,11 @@ const starters = [
   },
   { icon: Languages, title: "ترجمه متن", prompt: "متن زیر را ترجمه کن:\n" },
 ];
-export function Welcome({ comparisonEnabled }: { comparisonEnabled: boolean }) {
+export function Welcome() {
   return (
     <section className="hero">
       <AssistantMark />
       <h2>امروز چه پرسشی دارید؟</h2>
-      <p>
-        {comparisonEnabled
-          ? "با یک مدل گفتگو کنید یا پاسخ چند مدل را کنار هم بسنجید."
-          : "یک مدل انتخاب کنید و پیام خود را بنویسید."}
-      </p>
     </section>
   );
 }

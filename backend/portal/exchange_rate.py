@@ -22,7 +22,6 @@ LIMITS = {
     "refresh_seconds": (60, 86400),
     "timeout_seconds": (1, 30),
     "publication_seconds": (60, 604800),
-    "quote_seconds": (60, 604800),
     "change_percent": (1, 1000),
 }
 UNAVAILABLE = "در حال حاضر نرخ معتبر ارز در دسترس نیست. لطفاً از مدل دیگری استفاده کنید یا بعداً دوباره تلاش کنید."
@@ -30,7 +29,10 @@ log = logging.getLogger(__name__)
 
 
 def options(state):
-    result = {**settings.EXCHANGE_RATE_DEFAULTS, **state.preferences}
+    result = {
+        key: state.preferences.get(key, settings.EXCHANGE_RATE_DEFAULTS[key])
+        for key in LIMITS
+    }
     for key, (low, high) in LIMITS.items():
         if type(result[key]) is not int or not low <= result[key] <= high:
             raise ValidationError(f"{key} باید بین {low} و {high} باشد.")
@@ -55,10 +57,7 @@ def locked_state():
 def expiry(rate, config):
     if rate.is_manual:
         return rate.valid_until
-    return min(
-        rate.source_published_at + timedelta(seconds=config["publication_seconds"]),
-        rate.source_timestamp + timedelta(seconds=config["quote_seconds"]),
-    )
+    return rate.source_published_at + timedelta(seconds=config["publication_seconds"])
 
 
 def current(state=None, now=None):
@@ -128,7 +127,7 @@ def parse(payload, config, now=None):
             fetched_at=now,
         )
         if expiry(rate, config) <= now:
-            raise ValidationError("مهلت اعتبار انتشار یا قیمت بازار گذشته است.")
+            raise ValidationError("مهلت اعتبار فایل منتشرشدهٔ نرخ ارز گذشته است.")
         return rate
     except (
         ValueError,

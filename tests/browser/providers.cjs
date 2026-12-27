@@ -181,35 +181,33 @@ async function run() {
       .getByLabel("رمز عبور", { exact: true })
       .fill(env.PROVIDER_TEST_MEMBER_PASSWORD);
     await p.locator("form button.primary").click();
-    await button("انتخاب مدل").click();
     const search = p.getByLabel("جست‌وجوی مدل");
     await search.fill("gemma");
     await search.press("ArrowDown");
-    const radio = p.getByRole("radio", { name: "Gemma 3 12B IT" });
-    assert.ok(await radio.evaluate((e) => document.activeElement === e));
-    await radio.press("Space");
-    assert.ok(await radio.isChecked());
+    const card = button("Gemma 3 12B IT");
+    assert.ok(await card.evaluate((e) => document.activeElement === e));
     await p.getByLabel("مشخصات Gemma 3 12B IT").click();
     await p.getByText("8,192").waitFor();
-    assert.equal(await p.getByRole("radio").count(), 1);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".start-model").count(), 1);
     await capture("selector-dark");
     await p.setViewportSize({ width: 390, height: 844 });
     await capture("selector-mobile");
     assert.ok(
       await p.evaluate(
         () =>
-          document.querySelector("dialog").scrollWidth <=
-          document.querySelector("dialog").clientWidth + 1,
+          document.querySelector(".chat-start").scrollWidth <=
+          document.querySelector(".chat-start").clientWidth + 1,
       ),
     );
-    await button("انجام شد").click();
+    await card.press("Space");
     await p.locator("#prompt").fill("پیش‌نویس مدل");
     await button("باز کردن منوی پورتال").click();
     await p.locator('a.nav-item[href="/medical-models"]').click();
     await p.locator('.model-link[href*="/meditron"]').click();
     await button("گفتگو با این مدل").click();
-    await button("حذف از انتخاب Meditron 70B").waitFor();
-    assert.equal(await p.locator("#prompt").inputValue(), "پیش‌نویس مدل");
+    await p.locator(".chip").getByText("Meditron 70B").waitFor();
+    assert.equal(await p.locator("#prompt").inputValue(), "");
     await p.locator(".profile-link").click();
     await p.getByRole("heading", { level: 1, name: "Meditron" }).waitFor();
     await p.context().clearCookies();

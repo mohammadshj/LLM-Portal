@@ -170,6 +170,5 @@ EXCHANGE_RATE_DEFAULTS = {
     "publication_seconds": int(
         os.getenv("EXCHANGE_RATE_MAX_PUBLICATION_AGE_SECONDS", "5400")
     ),
-    "quote_seconds": int(os.getenv("EXCHANGE_RATE_MAX_QUOTE_AGE_SECONDS", "21600")),
     "change_percent": int(os.getenv("EXCHANGE_RATE_MAX_CHANGE_PERCENT", "20")),
 }

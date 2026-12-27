@@ -8,8 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { MessagesSquare, Columns2, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { api, refreshCsrf } from "./api";
+import { ChatStart } from "./ChatStart";
 import { ChatComposer } from "./ChatComposer";
 import { MessageList } from "./MessageList";
 import { ManageConversation } from "./Sidebar";
@@ -18,13 +19,7 @@ import { ChatAccess } from "./catalog/ChatLink";
 
 import { Thread, Welcome, Suggestions } from "./Thread";
 import { applyCredit } from "./credit";
-import {
-  available,
-  reconcileSelection,
-  readPreferences,
-  remember,
-  type Mode,
-} from "./preferences";
+import { available, readPreferences, remember } from "./preferences";
 
 import { downloadChat } from "./exportChat";
 import type { User, Model, Conversation, Detail, ChatImage } from "./types";
@@ -41,6 +36,7 @@ export function Workspace({
   themeChoice,
   selectTheme,
   initialUser,
+  comparisonRoute,
   visible,
   path,
   go,
@@ -49,9 +45,10 @@ export function Workspace({
   themeChoice: "light" | "dark" | "system";
   selectTheme: (v: "light" | "dark" | "system") => void;
   initialUser: User;
+  comparisonRoute: boolean;
   visible: boolean;
   path: string;
-  go: (path: string) => void;
+  go: (path: string, replace?: boolean) => void;
   onLogout: () => void;
 }) {
   const [user, setUser] = useState(initialUser);
@@ -169,9 +166,7 @@ export function Workspace({
         reconcileModels(allowed);
         setPrefs((p) => ({
           ...p,
-          chat: reconcileSelection(p.chat, allowed) ?? [],
-          compare: reconcileSelection(p.compare, allowed, 2) ?? [],
-          recent: reconcileSelection(p.recent, allowed) ?? [],
+          recent: p.recent.filter((id) => allowed.has(id)),
         }));
         setModels(catalog);
       })
@@ -187,53 +182,44 @@ export function Workspace({
   const chatError = chat.readError || chat.error;
   const active = chat.detail ?? history.items.find((c) => c.id === activeId);
   const processing = chats.busy(activeId);
-  const previousModels = useMemo(() => {
-    const rows = chat.detail?.messages ?? [];
-    const ids: number[] = [];
-    for (let i = rows.length - 1; i >= 0 && rows[i].role === "assistant"; i--) {
-      if (rows[i].model_id != null) ids.unshift(rows[i].model_id!);
-    }
-    return ids;
-  }, [chat.detail?.messages]);
   const usable = models.filter(available);
   const canCompare = comparisonEnabled && usable.length >= 2;
-  const mode = canCompare
-    ? (chat.mode ?? (previousModels.length > 1 ? "compare" : "chat"))
-    : "chat";
-  function choices(target: Mode) {
-    const local = target === "chat" ? chat.single : chat.selection;
-    if (local)
-      return local
-        .filter((id) => usable.some((m) => m.id === id))
-        .slice(0, target === "chat" ? 1 : 3);
-    // Never redirect a draft to another provider when a rate expires.
-    const blocked = (ids: number[]) =>
-      ids.some((id) => models.some((m) => m.id === id && m.pricing_blocked));
-    if (blocked(previousModels)) return [];
-    const prior = previousModels.filter((id) =>
-      usable.some((m) => m.id === id),
-    );
-    if (!comparisonEnabled && prior.length) return prior.slice(0, 1);
-    if (
-      (target === "chat" && prior.length === 1) ||
-      (target === "compare" && prior.length >= 2)
-    )
-      return prior;
-    if (blocked(prefs[target])) return [];
-    const saved = prefs[target].filter((id) => usable.some((m) => m.id === id));
-    return saved.length
-      ? saved
-      : usable.slice(0, target === "chat" ? 1 : 2).map((m) => m.id);
-  }
-  const selected = choices(mode);
-  function choose(ids: number[], target = mode) {
-    chats.setMode(target, ids);
-    setPrefs((p) => ({ ...p, [target]: ids }));
-  }
+  const selected = chat.selection ?? [];
   const emptyStage = !chat.loading && !messages.length;
+  const starting = emptyStage && !chat.readError && !chat.selection;
+  const comparing = starting
+    ? comparisonRoute && comparisonEnabled
+    : selected.length > 1;
+  // History and catalog links return through /chat. Keep a restored conversation
+  // on its own route without adding another browser history entry.
+  useLayoutEffect(() => {
+    if (
+      visible &&
+      path === "/chat" &&
+      !report &&
+      !chat.loading &&
+      !chat.readError &&
+      comparisonRoute !== comparing
+    ) {
+      go(comparing ? "/chat/compare" : "/chat", true);
+    }
+  }, [
+    visible,
+    path,
+    report,
+    chat.loading,
+    chat.readError,
+    comparisonRoute,
+    comparing,
+    go,
+  ]);
   const selectedModels = selected
-    .map((id) => models.find((m) => m.id === id))
+    .map((id) => usable.find((m) => m.id === id))
     .filter((m): m is Model => !!m);
+  const canSend =
+    selected.length > 0 &&
+    selectedModels.length === selected.length &&
+    (selected.length === 1 || canCompare);
   function keepScroll() {
     const current = positions.current.get(activeId);
     positions.current.set(activeId, { top: current?.top ?? 0, follow: false });
@@ -263,22 +249,34 @@ export function Workspace({
     modelId?: number | null,
     images?: ChatImage[],
   ) {
+    if (!canSend || (modelId != null && !selected.includes(modelId))) return;
     if (images) chats.restoreImages(images);
     chats.setPrompt(text);
-    if (modelId && models.some((m) => m.id === modelId))
-      choose([modelId], "chat");
     document.getElementById("prompt")?.focus();
   }
-  const start = (id: number) => {
-    if (!usable.some((m) => m.id === id)) return;
+  function startConversation(ids: number[]) {
+    if (
+      !ids.length ||
+      ids.length > 3 ||
+      (ids.length > 1 && !canCompare) ||
+      !ids.every((id) => usable.some((m) => m.id === id))
+    )
+      return;
     change(() => {
-      if (processing || chat.loading || chat.live || messages.length) {
-        chats.newChat(id);
-        setPrefs((p) => ({ ...p, chat: [id] }));
-      } else choose([id], "chat");
+      if (
+        !emptyStage ||
+        processing ||
+        chat.live ||
+        selected.length !== 1 ||
+        ids.length !== 1 ||
+        selected[0] !== ids[0]
+      )
+        chats.newChat(ids);
     });
-    go("/chat");
-  };
+    go(ids.length > 1 ? "/chat/compare" : "/chat");
+    requestAnimationFrame(() => document.getElementById("prompt")?.focus());
+  }
+  const start = (id: number) => startConversation([id]);
   // Keep the catalog context stable while a stream updates in the background.
   const launch = useRef(start);
   useLayoutEffect(() => {
@@ -300,7 +298,11 @@ export function Workspace({
         go={go}
         collapsed={collapsed}
         onCollapse={setCollapsed}
-        title={report ? "گزارش مصرف" : active?.title || "گفتگوی تازه"}
+        title={
+          report
+            ? "گزارش مصرف"
+            : active?.title || (comparing ? "مقایسه مدل‌ها" : "گفتگوی تازه")
+        }
         processing={processing && !report}
         session={{
           user,
@@ -362,103 +364,93 @@ export function Workspace({
                   <UsageReport user={user} />
                 </Suspense>
               </div>
+            ) : starting ? (
+              <ChatStart
+                key={comparisonRoute ? "compare" : activeId}
+                models={models}
+                recent={prefs.recent}
+                loading={modelsLoading}
+                compare={comparing}
+                canCompare={canCompare}
+                navigate={go}
+                start={startConversation}
+              />
             ) : (
-              <>
-                <div className="chat-stage">
-                  {emptyStage && <Welcome comparisonEnabled={canCompare} />}
-                  {canCompare && (
-                    <div
-                      className="mode-switch"
-                      role="group"
-                      aria-label="حالت گفتگو"
-                    >
-                      {(["chat", "compare"] as const).map((v) => (
-                        <button
-                          key={v}
-                          disabled={processing}
-                          aria-pressed={mode === v}
-                          onClick={() => choose(choices(v), v)}
-                        >
-                          {v === "chat" ? <MessagesSquare /> : <Columns2 />}
-                          {v === "chat" ? "گفتگو" : "مقایسه مدل‌ها"}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {!emptyStage && (
-                    <Thread
-                      key={"thread-" + activeId}
-                      id={activeId}
-                      positions={positions.current}
-                    >
-                      {chat.loading && !messages.length ? (
-                        <div
-                          className="skeleton"
-                          role="status"
-                          aria-label="در حال دریافت گفتگو"
-                        >
-                          <i />
-                          <i />
-                          <i />
-                        </div>
-                      ) : (
-                        <MessageList
-                          actions={{
-                            comparisonEnabled,
-                            canUseImages:
-                              selectedModels.length > 0 &&
-                              selectedModels.every((m) => m.accepts_images),
-                            canUseModel: (id) =>
-                              usable.some((m) => m.id === id),
-                            stopModel: async (request, model) => {
-                              await api(
-                                `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,
-                                "POST",
-                                {},
-                              );
-                            },
-                            feedback: async (id, value) => {
-                              await api(
-                                `conversations/${activeId}/messages/${id}/feedback/`,
-                                "PUT",
-                                { feedback: value },
-                              );
-                              chats.setFeedback(activeId, id, value);
-                            },
-                            versions: chat.detail?.versions ?? {},
-                            locked: !!(
-                              processing ||
-                              chat.switching ||
-                              chat.loading ||
-                              chat.removing ||
-                              chat.live
+              <div className="chat-stage">
+                {emptyStage && canSend && <Welcome />}
+                {!emptyStage && (
+                  <Thread
+                    key={"thread-" + activeId}
+                    id={activeId}
+                    positions={positions.current}
+                  >
+                    {chat.loading && !messages.length ? (
+                      <div
+                        className="skeleton"
+                        role="status"
+                        aria-label="در حال دریافت گفتگو"
+                      >
+                        <i />
+                        <i />
+                        <i />
+                      </div>
+                    ) : (
+                      <MessageList
+                        actions={{
+                          comparisonEnabled,
+                          canUseImages:
+                            selectedModels.length > 0 &&
+                            selectedModels.every((m) => m.accepts_images),
+                          canUseModel: (id) =>
+                            canSend && id != null && selected.includes(id),
+                          stopModel: async (request, model) => {
+                            await api(
+                              `conversations/${activeId}/requests/${request}/models/${model}/cancel/`,
+                              "POST",
+                              {},
+                            );
+                          },
+                          feedback: async (id, value) => {
+                            await api(
+                              `conversations/${activeId}/messages/${id}/feedback/`,
+                              "PUT",
+                              { feedback: value },
+                            );
+                            chats.setFeedback(activeId, id, value);
+                          },
+                          versions: chat.detail?.versions ?? {},
+                          locked: !!(
+                            processing ||
+                            chat.switching ||
+                            chat.loading ||
+                            chat.removing ||
+                            chat.live
+                          ),
+                          canUseSelection:
+                            canSend &&
+                            selectedModels.every((m) =>
+                              ready(m.reasoning_profile, chat.thinking?.[m.id]),
                             ),
-                            canUseSelection:
-                              selectedModels.length > 0 &&
-                              selectedModels.every((m) =>
-                                ready(
-                                  m.reasoning_profile,
-                                  chat.thinking?.[m.id],
-                                ),
-                              ),
-                            selectedNames: selectedModels
-                              .map((m) => m.name)
-                              .join("، "),
-                            save: (revision) => {
-                              keepScroll();
-                              void chats.send(selectedModels, revision);
-                            },
-                            select: (anchor, target) => {
-                              keepScroll();
-                              void chats.switchVersion(anchor, target);
-                            },
-                          }}
-                          messages={messages}
-                          retry={processing ? undefined : prepare}
-                        />
-                      )}
-                    </Thread>
-                  )}
+                          selectedNames: selectedModels
+                            .map((m) => m.name)
+                            .join("، "),
+                          save: (revision) => {
+                            if (!canSend) return;
+                            keepScroll();
+                            void chats.send(selectedModels, revision);
+                          },
+                          select: (anchor, target) => {
+                            keepScroll();
+                            void chats.switchVersion(anchor, target);
+                          },
+                        }}
+                        messages={messages}
+                        retry={processing || !canSend ? undefined : prepare}
+                      />
+                    )}
+                  </Thread>
+                )}
+                {(canSend || processing) && selected.length > 0 ? (
                   <ChatComposer
                     uploads={chat.uploads ?? []}
                     addImages={(files) => chats.addImages(files, selected)}
@@ -468,9 +460,6 @@ export function Workspace({
                     models={models}
                     selected={selected}
                     thinking={chat.thinking}
-                    mode={mode}
-                    recent={prefs.recent}
-                    choose={choose}
                     setThinking={chats.setThinking}
                     prompt={chat.prompt}
                     setPrompt={chats.setPrompt}
@@ -496,14 +485,30 @@ export function Workspace({
                       )
                     }
                     send={() => {
-                      chats.setMode(mode, selected);
-                      void chats.send(selectedModels);
+                      if (canSend) void chats.send(selectedModels);
                     }}
                     stop={chats.stop}
                   />
-                  {emptyStage && <Suggestions prepare={prepare} />}
-                </div>
-              </>
+                ) : (
+                  !chat.loading &&
+                  !modelsLoading &&
+                  !chat.readError && (
+                    <div role="status" className="banner">
+                      ادامهٔ این گفتگو با مدل‌های قبلی در حال حاضر امکان‌پذیر
+                      نیست.
+                      <button
+                        onClick={() => {
+                          change(() => chats.newChat());
+                          go("/chat");
+                        }}
+                      >
+                        شروع گفتگوی تازه
+                      </button>
+                    </div>
+                  )
+                )}
+                {emptyStage && canSend && <Suggestions prepare={prepare} />}
+              </div>
             )}
           </main>
         )}

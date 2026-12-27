@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   historyGroups,
+  conversationModels,
   readPreferences,
-  reconcileSelection,
   remember,
 } from "../src/preferences.ts";
 test("pins appear once, ahead of local calendar day groups", () => {
@@ -36,12 +36,10 @@ test("model preferences are scoped per user and recover from invalid saved data"
   };
   try {
     remember("a", {
-      chat: [1],
-      compare: [2, 3],
       recent: [3, 2],
       collapsed: true,
     });
-    assert.deepEqual(readPreferences("a").compare, [2, 3]);
+    assert.deepEqual(readPreferences("a").recent, [3, 2]);
     assert.deepEqual(readPreferences("b").recent, []);
     items.set("portal-workspace:a", "null");
     assert.equal(readPreferences("a").collapsed, false);
@@ -50,26 +48,25 @@ test("model preferences are scoped per user and recover from invalid saved data"
   }
 });
 
-test("legacy multi-model preferences leave only one candidate for the single-model picker", () => {
+test("legacy multi-model preferences cannot preselect a new chat", () => {
   globalThis.localStorage = {
     getItem: () =>
       JSON.stringify({ chat: [7, 8, 9], compare: [9, 8], recent: [8, 7] }),
   };
   try {
     const prefs = readPreferences("existing-user");
-    assert.deepEqual(prefs.chat, [7]);
-    assert.deepEqual(prefs.compare, [9, 8]);
+    assert.deepEqual(prefs, { recent: [8, 7], collapsed: false });
   } finally {
     delete globalThis.localStorage;
   }
 });
 
-test("revoked selections fall back while intentional empty and permitted choices survive", () => {
-  const allowed = new Set([7, 9]);
-  assert.equal(reconcileSelection([1], allowed), undefined);
-  assert.deepEqual(reconcileSelection([9, 2, 7], allowed), [9, 7]);
-  assert.deepEqual(reconcileSelection([9, 2], allowed, 2), [9, 7]);
-  assert.deepEqual(reconcileSelection([9], allowed, 2), [9]);
-  assert.deepEqual(reconcileSelection([], allowed), []);
-  assert.equal(reconcileSelection([9], new Set()), undefined);
+test("resume the last turn without guessing deleted or unassigned destinations", () => {
+  const user = { role: "user" };
+  const reply = (model_id) => ({ role: "assistant", model_id });
+  assert.equal(conversationModels([]), undefined);
+  assert.deepEqual(conversationModels([user, reply(3), user, reply(8)]), [8]);
+  assert.deepEqual(conversationModels([user, reply(8), reply(5)]), [8, 5]);
+  assert.deepEqual(conversationModels([user, reply(8), reply(null)]), []);
+  assert.deepEqual(conversationModels([user, reply(8), user]), []);
 });

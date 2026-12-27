@@ -5,9 +5,6 @@ import {
   Database,
   Layers3,
   ChartColumnIncreasing,
-  Info,
-  Mail,
-  CircleHelp,
 } from "lucide-react";
 export type NavItem = {
   title: string;
@@ -22,10 +19,3 @@ export const primaryLinks: NavItem[] = [
   { title: "داده‌های بنچمارک", icon: Database, future: true },
   { title: "ارزیابی و مقایسه", icon: ChartColumnIncreasing, future: true },
 ];
-export const informationLinks: NavItem[] = [
-  { title: "راهنما", icon: CircleHelp },
-  { title: "درباره ما", icon: Info },
-  { title: "تماس با ما", icon: Mail },
-];
-
-export const navigation = [...primaryLinks, ...informationLinks];

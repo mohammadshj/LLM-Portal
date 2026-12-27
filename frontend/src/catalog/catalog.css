@@ -196,8 +196,15 @@
   color: var(--muted);
   font-size: 14px;
 }
-.model-banner button {
-  margin-inline-start: auto;
+.model-banner .download-profile {
+  background: var(--tint);
+  border-color: var(--stroke);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  border-radius: var(--radius);
+  min-height: 42px;
 }
 .model-detail {
   overflow-wrap: anywhere;
@@ -217,6 +224,82 @@
 }
 .spec-grid > :only-child {
   grid-column: 1/-1;
+}
+.catalog-preview {
+  align-self: start;
+}
+.catalog-preview button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+  cursor: zoom-in;
+  background: var(--page);
+  border-radius: var(--radius);
+}
+.catalog-preview img {
+  display: block;
+  width: 100%;
+  max-height: 330px;
+  object-fit: contain;
+}
+.catalog-preview button span,
+.catalog-viewer a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 42px;
+}
+.catalog-preview button span {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.catalog-preview button:hover {
+  border-color: var(--accent);
+}
+.modal:has(.catalog-viewer) {
+  width: min(96vw, 1920px);
+  max-height: 96dvh;
+}
+.catalog-viewer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+.catalog-viewport {
+  width: 100%;
+  max-height: calc(96dvh - 140px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--page);
+}
+.catalog-viewport img {
+  display: block;
+  margin-inline: auto;
+}
+.catalog-viewport img[data-zoom="false"] {
+  max-width: 100%;
+  max-height: calc(96dvh - 140px);
+}
+@container (min-width: 900px) {
+  .spec-grid:has(.catalog-preview) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 899px) {
+  .catalog-preview {
+    grid-column: 1/-1;
+  }
 }
 .medical-specs {
   margin: 0;
@@ -274,8 +357,8 @@
   .model-banner {
     flex-wrap: wrap;
   }
-  .model-banner button {
-    margin-inline-start: 0;
+  .model-banner .download-profile {
+    width: 100%;
   }
   .catalog-section {
     padding: 14px;
@@ -304,6 +387,8 @@
   .portal-sidebar,
   .portal-bar,
   .back-models,
+  .download-profile,
+  .catalog-preview,
   .model-banner button {
     display: none;
   }
@@ -368,13 +453,76 @@
   box-shadow: var(--shadow);
 }
 .model-link {
+  --card-padding: clamp(16px, 1.8cqw, 24px);
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  padding: clamp(16px, 1.8cqw, 24px);
+  padding: var(--card-padding);
   color: var(--ink);
   border-radius: inherit;
+}
+.model-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  max-height: 248px;
+  margin: calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding)) 16px;
+  background: linear-gradient(130deg, var(--tint), var(--surface) 55%, var(--side));
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+.model-cover .model-thumbnail {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.model-cover .neural-wave {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.3;
+  mask-image: linear-gradient(to right, black, transparent 44% 56%, black);
+}
+.model-cover .network {
+  animation: none;
+}
+.model-cover .medical-logo {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+}
+.model-cover .medical-logo img {
+  width: auto;
+  height: clamp(68px, 7cqw, 88px);
+  max-height: none;
+  max-width: 100%;
+}
+.model-cover .model-symbol {
+  height: 76px;
+  width: 76px;
+  border-radius: var(--round-lg);
+}
+.model-cover .model-symbol svg {
+  width: 42px;
+  height: 42px;
+}
+.model-cover + .model-card-top {
+  min-height: 0;
+  margin-bottom: 3px;
+}
+.model-cover + .model-card-top .model-year {
+  flex: none;
+  font-size: 12px;
+}
+.model-cover + .model-card-top h2 {
+  min-width: 0;
 }
 .model-card h2 {
   line-height: 1.55;

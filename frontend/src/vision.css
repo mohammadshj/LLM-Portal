@@ -149,9 +149,6 @@
     width: 36px;
     height: 38px;
   }
-  .composer-tools .picker-button svg:last-child {
-    display: none;
-  }
   .image-draft,
   .image-draft .image-preview {
     width: 70px;
@@ -160,9 +157,6 @@
 }
 @container (max-width:380px) {
   .composer-tools .chip .model-logo {
-    display: none;
-  }
-  .composer-tools .picker-button svg:first-child {
     display: none;
   }
 }

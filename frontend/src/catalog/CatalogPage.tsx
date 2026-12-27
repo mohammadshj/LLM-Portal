@@ -15,8 +15,14 @@ import { models, catalogHasErrors } from "./data";
 import { facetValues, facets, searchModels, type Facet } from "./search";
 import type { MedicalModel } from "./schema";
 import "./catalog.css";
-import { Helix } from "../MedicalArt";
+import { Helix, NeuralWave } from "../MedicalArt";
 import { ChatLink } from "./ChatLink";
+
+const thumbnails = import.meta.glob<string>("../assets/model-thumbnails/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
 export function ModelLogo({ model }: { model: MedicalModel }) {
   const [failed, setFailed] = useState(false);
@@ -30,19 +36,52 @@ export function ModelLogo({ model }: { model: MedicalModel }) {
     </span>
   );
 }
+
+function ModelCover({ model }: { model: MedicalModel }) {
+  const [failed, setFailed] = useState(false);
+  const thumbnail = thumbnails[`../assets/model-thumbnails/${model.slug}.webp`];
+  return (
+    <div className="model-cover" aria-hidden="true">
+      {!model.logo && thumbnail && !failed ? (
+        <img
+          className="model-thumbnail"
+          src={thumbnail}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <>
+          <NeuralWave />
+          <ModelLogo model={model} />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ModelCard({
   model,
   query,
+  wide = false,
 }: {
   model: MedicalModel;
   query: string;
+  wide?: boolean;
 }) {
   const summary = model.description.fa || model.description.en;
+  const title = (
+    <h2>
+      <bdi>{model.name}</bdi>
+    </h2>
+  );
   return (
     <article className="panel model-card">
       <a className="model-link" href={"/medical-models/" + model.slug + query}>
+        {wide && <ModelCover model={model} />}
         <div className="model-card-top">
-          <ModelLogo model={model} />
+          {wide ? title : <ModelLogo model={model} />}
           {model.releaseYear && (
             <span className="model-year">
               <CalendarDays />
@@ -52,9 +91,7 @@ export function ModelCard({
             </span>
           )}
         </div>
-        <h2>
-          <bdi>{model.name}</bdi>
-        </h2>
+        {!wide && title}
         {model.developer && (
           <p className="model-developer">
             توسعه‌دهنده‌ · <bdi>{model.developer}</bdi>
@@ -232,7 +269,12 @@ export function CatalogPage() {
       {hits.length ? (
         <div className={list ? "model-grid medical-list" : "model-grid"}>
           {hits.map((m) => (
-            <ModelCard key={m.id} model={m} query={location.search} />
+            <ModelCard
+              key={m.id}
+              model={m}
+              query={location.search}
+              wide={!list}
+            />
           ))}
         </div>
       ) : (

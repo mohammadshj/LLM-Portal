@@ -317,22 +317,6 @@
   color: var(--muted);
   font-size: 13px;
 }
-.global-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-.global-footer nav :is(a, button) {
-  border: 0;
-  background: none;
-  color: var(--ink);
-  padding: 0;
-}
-.global-footer nav :is(a, button):hover {
-  color: var(--accent);
-  background: transparent;
-  text-decoration: underline;
-}
 .global-footer small {
   flex-basis: 100%;
   font-size: 12px;

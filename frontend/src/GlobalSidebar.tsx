@@ -1,11 +1,7 @@
 import { ChevronsRight, PanelRightOpen, Plus, UserRound } from "lucide-react";
 import { Brand } from "./Brand";
 import type { Session } from "./Sidebar";
-import {
-  primaryLinks,
-  informationLinks,
-  type NavItem,
-} from "./landing/navigation";
+import { primaryLinks } from "./landing/navigation";
 type Props = {
   session?: Session;
   path: string;
@@ -24,8 +20,8 @@ export function GlobalSidebar({
   show,
   navigate,
 }: Props) {
-  function nav(links: NavItem[]) {
-    return links.map(({ title: name, href, icon: Icon, future }) => {
+  function nav() {
+    return primaryLinks.map(({ title: name, href, icon: Icon, future }) => {
       const current =
         href === path ||
         (href === "/medical-models" && path.startsWith(href + "/"));
@@ -95,12 +91,9 @@ export function GlobalSidebar({
         <Plus />
         {!compact && "گفتگوی تازه"}
       </button>
-      <div className="side-scroll">
-        <nav aria-label="بخش‌های پورتال">{nav(primaryLinks)}</nav>
-        <nav aria-label="اطلاعات پورتال">
-          {nav(informationLinks)}
-        </nav>
-      </div>
+      <nav className="side-scroll" aria-label="بخش‌های پورتال">
+        {nav()}
+      </nav>
       {!session && (
         <a
           className="nav-item side-login"

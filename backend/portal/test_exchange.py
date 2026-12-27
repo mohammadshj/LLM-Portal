@@ -98,7 +98,7 @@ class RateTests(TestCase):
             ("quality", ["suspicious"]),
             ("timestamp", "bad"),
             ("checked_at", "2026-01-01T10:00:00"),
-            ("timestamp", (self.now - timedelta(days=1)).isoformat()),
+            ("timestamp", (self.now + timedelta(seconds=1)).isoformat()),
         ]:
             invalid.append(feed(self.now, **{key: v}))
         for key, v in [("stale", True), ("unit", "rial"), ("published_at", "invalid")]:
@@ -109,6 +109,24 @@ class RateTests(TestCase):
         for item in ["{", *map(json.dumps, invalid)]:
             with self.subTest(payload=item), self.assertRaises(ValidationError):
                 fx.parse(item, config)
+
+    def test_fresh_publication_keeps_old_market_quote_valid(self):
+        state = fx.locked_state()
+        state.preferences = {"quote_seconds": 21600, "publication_seconds": 3600}
+        state.save()
+        config = fx.options(state)
+        self.assertNotIn("quote_seconds", config)
+        market = self.now - timedelta(days=7)
+        payload = json.dumps(feed(self.now, timestamp=market.isoformat()))
+        rate = fx.parse(payload, config)
+        with patch.object(fx, "download", return_value=rate):
+            self.assertEqual(fx.refresh(), "ok")
+        expires = self.now + timedelta(hours=1)
+        self.assertEqual(fx.current().source_timestamp, market)
+        self.assertEqual(fx.expiry(rate, config), expires)
+        self.assertIsNone(fx.current(now=expires))
+        with self.assertRaises(ValidationError):
+            fx.parse(payload, config, now=expires)
 
     def test_bounded_http(self):
         config = fx.options(fx.ExchangeState())

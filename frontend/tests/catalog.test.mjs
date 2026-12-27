@@ -17,6 +17,24 @@ const template = readFileSync(
 );
 const seed = { id: "example", slug: "example", name: "Example" };
 
+test("catalog documents match a published slug and have the expected file format", () => {
+  const assets = new URL("../src/assets/medical-models/", import.meta.url);
+  const slugs = new Set(loadCatalog(files).models.map((m) => m.slug));
+  const previews = new Set();
+  for (const name of readdirSync(assets)) {
+    const [slug, ext] = name.split(".");
+    assert.ok(slugs.has(slug), name);
+    const signature = { pdf: "255044462d", png: "89504e470d0a1a0a", jpg: "ffd8ff", jpeg: "ffd8ff" }[ext];
+    assert.ok(signature && name === slug + "." + ext, name);
+    const data = readFileSync(new URL(name, assets));
+    assert.equal(data.toString("hex", 0, signature.length / 2), signature, name);
+    if (ext !== "pdf") {
+      assert.ok(!previews.has(slug), "Duplicate preview for " + slug);
+      previews.add(slug);
+    }
+  }
+});
+
 test("the published records and editorial template validate; all local logos exist", () => {
   const { models, errors } = loadCatalog(files);
   assert.deepEqual(errors, []);

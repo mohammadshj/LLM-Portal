@@ -1,8 +1,17 @@
-import type { Conversation, Model } from "./types";
-export type Mode = "chat" | "compare";
+import type { Conversation, Message, Model } from "./types";
+// Older threads could change models between turns. Resume their last turn
+// once, independent of saved preferences or the current catalog order.
+export function conversationModels(rows: Message[]): number[] | undefined {
+  if (!rows.length) return undefined;
+  const ids: number[] = [];
+  for (let i = rows.length - 1; i >= 0 && rows[i].role === "assistant"; i--) {
+    const id = rows[i].model_id;
+    if (id == null) return [];
+    ids.unshift(id);
+  }
+  return ids;
+}
 export type Preferences = {
-  chat: number[];
-  compare: number[];
   recent: number[];
   collapsed: boolean;
 };
@@ -18,8 +27,6 @@ export function readPreferences(user: string): Preferences {
       ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n > 0))]
       : [];
   return {
-    chat: ids(raw?.chat).slice(0, 1),
-    compare: ids(raw?.compare).slice(0, 3),
     recent: ids(raw?.recent).slice(0, 6),
     collapsed: raw?.collapsed === true,
   };
@@ -38,20 +45,6 @@ export function available(m: Model) {
     m.output_price_per_million_rial != null
   );
 }
-// Keep an intentionally empty picker empty. A revoked selection falls back to defaults.
-export function reconcileSelection(
-  ids: number[] | undefined,
-  allowed: Set<number>,
-  minimum = 1,
-) {
-  if (!ids?.length) return ids;
-  const remaining = ids.filter((id) => allowed.has(id));
-  if (!remaining.length) return undefined;
-  if (ids.length >= minimum && remaining.length < minimum)
-    return [...new Set([...remaining, ...allowed])].slice(0, minimum);
-  return remaining;
-}
-
 export function historyGroups(rows: Conversation[], now = new Date()) {
   const day = (d: Date) =>
     Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;

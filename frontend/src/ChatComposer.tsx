@@ -8,238 +8,49 @@ import {
   ArrowUp,
   BookOpen,
   ImagePlus,
-  Cpu,
-  Server,
-  Clock3,
-  Info,
-  Check,
-  ChevronDown,
-  Search,
   SlidersHorizontal,
   Square,
-  X,
 } from "lucide-react";
-import {
-  ModelIcon,
-  ModelDetails,
-  CapabilityIcons,
-  CapabilityFilters,
-  matches,
-} from "./ModelCatalog";
-import { available, type Mode } from "./preferences";
-import { rateLabel } from "./tariff";
+import { ModelIcon } from "./ModelCatalog";
 import { ReasoningControls } from "./ReasoningControls";
 import { ready } from "./reasoning";
 import type { Model, ReasoningSettings } from "./types";
 import { Dialog, number, useMedia } from "./ui";
 
-type SelectorProps = {
-  mode: Mode;
-  recent: number[];
+export function ChatComposer(props: {
   models: Model[];
   selected: number[];
   thinking?: Record<number, ReasoningSettings>;
-  choose: (ids: number[]) => void;
   setThinking: (id: number, values: ReasoningSettings) => void;
-};
-function ModelSelector({
-  models,
-  mode,
-  recent,
-  selected,
-  thinking,
-  choose,
-  setThinking,
-  close,
-}: SelectorProps & { close: () => void }) {
-  const [query, setQuery] = useState("");
-  const [flag, setFlag] = useState("");
-  const [limit, setLimit] = useState(60);
-  const matching = models.filter(
-    (m) => (available(m) || m.pricing_blocked) && matches(m, query, flag),
-  );
-  const groups = new Map<string, Model[]>();
-  for (const m of matching.slice(0, limit)) {
-    const key = recent.includes(m.id)
-      ? "اخیراً استفاده‌شده"
-      : m.provider_group || m.provider;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(m);
-  }
-  const recentGroup = "اخیراً استفاده‌شده";
-  const ordered = [...groups].sort(
-    ([a], [b]) => Number(b === recentGroup) - Number(a === recentGroup),
-  );
+  uploads: DraftImage[];
+  addImages: (files: File[]) => void;
+  removeImage: (key: string) => void;
+  limits: ImageLimits;
+  prompt: string;
+  setPrompt: (v: string) => void;
+  processing: boolean;
+  stopping: boolean;
+  locked: boolean;
+  send: () => void;
+  stop: () => void;
+  modelsLoading: boolean;
+  exhausted: boolean;
+}) {
+  const { models, selected, processing, stopping, locked, prompt, setPrompt } =
+    props;
+  const [settings, setSettings] = useState(false);
   const advanced = models.filter(
     (m) =>
       selected.includes(m.id) &&
       (m.reasoning_profile.controls.length || m.reasoning_profile.mandatory),
   );
-  return (
-    <Dialog
-      title={mode === "chat" ? "انتخاب مدل" : "انتخاب مدل‌ها"}
-      onClose={close}
-    >
-      <div className="dialog-form">
-        <p className="muted">
-          {mode === "chat"
-            ? "برای این گفتگو یک مدل انتخاب کنید."
-            : "برای مقایسه دو یا سه مدل انتخاب کنید."}
-        </p>
-        <label className="search">
-          <Search />
-          <input
-            autoFocus
-            placeholder="نام مدل را جست‌وجو کنید…"
-            aria-label="جست‌وجوی مدل"
-            value={query}
-            onChange={(e) => {
-              setLimit(60);
-              setQuery(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                e.currentTarget
-                  .closest("dialog")
-                  ?.querySelector<HTMLInputElement>(
-                    ".model-option input:not(:disabled)",
-                  )
-                  ?.focus();
-              }
-            }}
-          />
-        </label>
-        <CapabilityFilters models={models} flag={flag} setFlag={setFlag} />
-        <div className="model-list">
-          {ordered.map(([group, rows]) => (
-            <section key={group}>
-              <h3 className="section-label">
-                {group === recentGroup ? <Clock3 /> : <Server />}
-                {group}
-              </h3>
-              {rows.map((m) => {
-                const checked = selected.includes(m.id);
-                return (
-                  <div
-                    className="model-option"
-                    data-selected={checked}
-                    key={m.id}
-                  >
-                    <label>
-                      <input
-                        type={mode === "chat" ? "radio" : "checkbox"}
-                        name={mode === "chat" ? "chat-model" : undefined}
-                        aria-label={m.name}
-                        checked={checked}
-                        disabled={
-                          !available(m) ||
-                          (!checked &&
-                            mode === "compare" &&
-                            selected.length >= 3)
-                        }
-                        onChange={() =>
-                          choose(
-                            checked
-                              ? selected.filter((id) => id !== m.id)
-                              : mode === "chat"
-                                ? [m.id]
-                                : [...selected, m.id],
-                          )
-                        }
-                      />
-                      <ModelIcon name={m.name} logo={m.logo_key} />
-                      <span className="model-title">
-                        <bdi>{m.name}</bdi>
-                        <small>
-                          <bdi>{m.provider_name}</bdi>
-                          {m.pricing_currency === "USD" && " · " + rateLabel(m)}
-                        </small>
-                      </span>
-                    </label>
-                    <CapabilityIcons model={m} />
-                    <details className="model-info">
-                      <summary
-                        aria-label={"مشخصات " + m.name}
-                        title="مشخصات و تعرفه"
-                      >
-                        <Info />
-                      </summary>
-                      <ModelDetails model={m} />
-                    </details>
-                  </div>
-                );
-              })}
-            </section>
-          ))}
-          {matching.length > limit && (
-            <button type="button" onClick={() => setLimit(limit + 60)}>
-              نمایش بیشتر
-            </button>
-          )}
-          {!matching.length && <p>مدلی پیدا نشد.</p>}
-        </div>
-        {!!advanced.length && (
-          <details className="advanced">
-            <summary>
-              <SlidersHorizontal /> تنظیمات استدلال
-            </summary>
-            <p className="muted">
-              سطح بالاتر می‌تواند زمان پاسخ و هزینه را افزایش دهد.
-            </p>
-            {advanced.map((m) => (
-              <ReasoningControls
-                key={m.id}
-                model={m}
-                saved={thinking?.[m.id]}
-                change={(v) => setThinking(m.id, v)}
-              />
-            ))}
-          </details>
-        )}
-        <div className="line">
-          <small>
-            {mode === "compare"
-              ? number(selected.length) + " از ۳ مدل"
-              : "گفتگوی تک‌مدلی"}
-          </small>
-          <button className="primary" onClick={close}>
-            <Check /> انجام شد
-          </button>
-        </div>
-      </div>
-    </Dialog>
-  );
-}
-
-export function ChatComposer(
-  props: SelectorProps & {
-    uploads: DraftImage[];
-    addImages: (files: File[]) => void;
-    removeImage: (key: string) => void;
-    limits: ImageLimits;
-    prompt: string;
-    setPrompt: (v: string) => void;
-    processing: boolean;
-    stopping: boolean;
-    locked: boolean;
-    send: () => void;
-    stop: () => void;
-    modelsLoading: boolean;
-    exhausted: boolean;
-  },
-) {
-  const { models, selected, processing, stopping, locked, prompt, setPrompt } =
-    props;
-  const [picker, setPicker] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [imageError, setImageError] = useState("");
   const vision = visionAllowed(selected, models);
   const compatible = vision || !props.uploads.length;
-  const reason = !selected.length
-    ? "برای پیوست تصویر، مدلی با قابلیت بینایی انتخاب کنید."
-    : selected.length === 1
+  const reason =
+    selected.length === 1
       ? "مدل انتخابی ورودی تصویر ندارد یا پشتیبانی آن تأیید نشده است."
       : "برای مقایسهٔ تصویری، همهٔ مدل‌ها باید ورودی تصویر بپذیرند.";
   const attachmentTitle = !vision
@@ -271,16 +82,12 @@ export function ChatComposer(
     .filter((m) => selected.includes(m.id))
     .every((m) => ready(m.reasoning_profile, props.thinking?.[m.id]));
   const sendError = !compatible
-    ? "مدل را تغییر دهید یا تصاویر را حذف کنید."
+    ? "این مدل ورودی تصویر ندارد. تصاویر را حذف کنید."
     : props.exhausted
       ? "اعتبار آزاد برای مدل انتخابی کافی نیست."
-      : !models.length && !props.modelsLoading
-        ? "به هیچ مدل فعالی دسترسی ندارید. برای دریافت دسترسی با مدیر سامانه تماس بگیرید."
-        : !reasoningReady
-          ? "تنظیمات استدلال مدل انتخابی را بررسی کنید."
-          : !selected.length && models.some((m) => m.pricing_blocked)
-            ? "تعرفه شناور در دسترس نیست. مدل دیگری انتخاب کنید یا بعداً دوباره تلاش کنید."
-            : "";
+      : !reasoningReady
+        ? "تنظیمات استدلال را بررسی کنید."
+        : "";
   const warning = (vision && imageError) || (!processing && sendError);
   const canSend =
     !processing &&
@@ -288,7 +95,7 @@ export function ChatComposer(
     compatible &&
     props.uploads.every((item) => !!item.image) &&
     (!!prompt.trim() || !!props.uploads.length) &&
-    selected.length >= (props.mode === "compare" ? 2 : 1) &&
+    selected.length > 0 &&
     !props.exhausted &&
     reasoningReady;
   return (
@@ -391,19 +198,19 @@ export function ChatComposer(
           >
             <ImagePlus />
           </button>
-          <button
-            className="picker-button"
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={picker && !processing}
-            disabled={processing || props.modelsLoading}
-            onClick={() => {
-              setImageError("");
-              setPicker(true);
-            }}
-          >
-            <Cpu /> انتخاب مدل <ChevronDown />
-          </button>
+          {!!advanced.length && (
+            <button
+              className="icon"
+              type="button"
+              title="تنظیمات استدلال"
+              aria-label="تنظیمات استدلال"
+              aria-haspopup="dialog"
+              disabled={processing || locked}
+              onClick={() => setSettings(true)}
+            >
+              <SlidersHorizontal />
+            </button>
+          )}
           <div className="chips">
             {selected.map((id) => {
               const m = models.find((m) => m.id === id);
@@ -411,20 +218,10 @@ export function ChatComposer(
               const profile = profiles.find((p) => matchesCheckpoint(p, m));
               return (
                 <span className="selected-model" key={id}>
-                  <button
-                    className="chip"
-                    type="button"
-                    disabled={processing}
-                    title={"حذف از انتخاب · " + m.name}
-                    aria-label={"حذف از انتخاب " + m.name}
-                    onClick={() =>
-                      props.choose(selected.filter((i) => i !== id))
-                    }
-                  >
+                  <span className="chip" title={m.name}>
                     <ModelIcon name={m.name} logo={m.logo_key} />
                     <bdi>{m.name}</bdi>
-                    <X />
-                  </button>
+                  </span>
                   {profile && (
                     <a
                       href={"/medical-models/" + profile.slug}
@@ -455,13 +252,7 @@ export function ChatComposer(
               className="primary send"
               type="submit"
               disabled={!canSend}
-              title={
-                !selected.length
-                  ? "برای ارسال، یک مدل انتخاب کنید."
-                  : props.mode === "compare" && selected.length < 2
-                    ? "برای مقایسه دست‌کم دو مدل انتخاب کنید."
-                    : "ارسال پیام"
-              }
+              title="ارسال پیام"
               aria-label={selected.length > 1 ? "مقایسهٔ پاسخ‌ها" : "ارسال پیام"}
             >
               <ArrowUp />
@@ -470,8 +261,25 @@ export function ChatComposer(
           )}
         </div>
       </form>
-      {picker && !processing && (
-        <ModelSelector {...props} close={() => setPicker(false)} />
+      {settings && !processing && (
+        <Dialog title="تنظیمات استدلال" onClose={() => setSettings(false)}>
+          <div className="dialog-form">
+            <p className="muted">
+              سطح بالاتر می‌تواند زمان پاسخ و هزینه را افزایش دهد.
+            </p>
+            {advanced.map((m) => (
+              <ReasoningControls
+                key={m.id}
+                model={m}
+                saved={props.thinking?.[m.id]}
+                change={(v) => props.setThinking(m.id, v)}
+              />
+            ))}
+            <button className="primary" onClick={() => setSettings(false)}>
+              انجام شد
+            </button>
+          </div>
+        </Dialog>
       )}
     </section>
   );

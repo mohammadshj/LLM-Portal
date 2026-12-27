@@ -56,8 +56,7 @@ type State = {
 const names: Record<string, string> = {
   refresh_seconds: "فاصله بررسی (ثانیه)",
   timeout_seconds: "مهلت پاسخ (ثانیه)",
-  publication_seconds: "عمر انتشار (ثانیه)",
-  quote_seconds: "عمر قیمت بازار (ثانیه)",
+  publication_seconds: "اعتبار فایل از زمان انتشار (ثانیه)",
   change_percent: "آستانه نوسان (درصد)",
 };
 const price = (rate?: Rate | null) =>

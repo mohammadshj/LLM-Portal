@@ -78,15 +78,13 @@
   height: 17px;
   stroke-width: 1.9;
 }
-.select-chevron,
-.picker-button svg:last-child {
+.select-chevron {
   color: var(--muted);
   transition:
     transform var(--speed) var(--ease),
     color var(--speed);
 }
-[aria-expanded="true"] > .select-chevron,
-.picker-button[aria-expanded="true"] svg:last-child {
+[aria-expanded="true"] > .select-chevron {
   color: var(--accent);
   transform: rotate(180deg);
 }

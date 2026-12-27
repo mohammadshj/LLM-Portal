@@ -471,10 +471,6 @@ body,
   .chat-content .composer-tools {
     gap: 5px;
   }
-  .chat-content .picker-button {
-    padding-inline: 7px;
-    min-height: 40px;
-  }
   .chat-content .selected-model {
     flex: none;
   }

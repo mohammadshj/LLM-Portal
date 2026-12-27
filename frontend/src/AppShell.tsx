@@ -11,6 +11,7 @@ import { Brand, Dialog, useMedia } from "./ui";
 import { AccountMenu, type Session } from "./Sidebar";
 import { brand } from "./Brand";
 import { GlobalSidebar } from "./GlobalSidebar";
+import { GlobalFooter } from "./landing/GlobalFooter";
 import { stored, persist } from "./shellPreferences";
 
 import { models } from "./catalog/data";
@@ -65,8 +66,9 @@ function InfoDialog({ title, close }: { title: string; close: () => void }) {
             </p>
             <h3>چطور گفتگو کنم؟</h3>
             <p>
-              پس از ورود، «گفتگوی تازه» را بزنید، مدل را انتخاب و پیام خود را
-              ارسال کنید. گفتگوهای اخیر در تاریخچه در دسترس‌اند.
+              پس از ورود، «گفتگوی تازه» را بزنید و روی کارت مدل دلخواه کلیک کنید.
+              همهٔ پیام‌های این گفتگو به همان مدل ارسال می‌شوند. برای استفاده از
+              مدل دیگر، گفتگوی تازه‌ای شروع کنید.
             </p>
             <p>
               اطلاعات هویتی بیمار را وارد نکنید. پاسخ مدل جایگزین نظر پزشک نیست.
@@ -218,6 +220,7 @@ export function AppShell({
           </Suspense>
         )}
         {children}
+        {chat && <GlobalFooter compact notice={info} />}
       </div>
       {notice && <InfoDialog title={notice} close={() => info("")} />}
     </div>

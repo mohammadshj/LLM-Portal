@@ -28,7 +28,7 @@ async function run() {
       .getByLabel("رمز عبور", { exact: true })
       .fill(env.PROVIDER_TEST_PASSWORD);
     await p.locator("form button.primary").click();
-    await p.locator("#prompt").waitFor();
+    await p.locator(".chat-start").waitFor();
     await p.locator(".account-trigger").click();
     await button("تنظیمات").click();
     await p.getByRole("link", { name: "مدیریت نرخ ارز" }).click();
@@ -74,10 +74,9 @@ async function run() {
       .getByRole("cell", { name: "۳۳۰٬۰۰۰ تومان", exact: true })
       .waitFor();
     await p.goto(base + "/chat");
-    await button("انتخاب مدل").click();
-    await p.getByRole("radio", { name: "مدل نمایشی الف" }).waitFor();
+    await p.getByRole("button", { name: "مدل نمایشی الف" }).waitFor();
     await p
-      .locator(".model-option")
+      .locator(".start-card")
       .filter({ hasText: "مدل نمایشی الف" })
       .getByText(/تعرفه شناور/)
       .first()
@@ -90,11 +89,10 @@ async function run() {
       .first()
       .waitFor();
     await p.goto(base + "/chat");
-    await button("انتخاب مدل").click();
     assert.ok(
-      await p.getByRole("radio", { name: "مدل نمایشی الف" }).isDisabled(),
+      await p.getByRole("button", { name: "مدل نمایشی الف" }).isDisabled(),
     );
-    assert.ok(await p.getByRole("radio", { name: "مدل نمایشی ب" }).isEnabled());
+    assert.ok(await p.getByRole("button", { name: "مدل نمایشی ب" }).isEnabled());
     assert.deepEqual(errors, []);
     console.log(
       "PASS manual rate, mobile, USD preview, markup, save, picker, expiry fallback",

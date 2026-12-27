@@ -292,6 +292,7 @@ const ResponseCard = memo(function ResponseCard({
             </>
           )}
           {retry &&
+            actions.canUseModel(m.model_id) &&
             question &&
             (m.status === "failed" || m.status === "cancelled") && (
               <button
@@ -321,7 +322,6 @@ const ResponseCard = memo(function ResponseCard({
                     question,
                     content: question.content,
                     replies: [m],
-                    onlyModel: m.model_id!,
                     changeModels: false,
                   });
                 }}

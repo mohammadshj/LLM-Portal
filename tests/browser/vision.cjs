@@ -75,9 +75,7 @@ async function run() {
       });
   };
   const choose = async (name) => {
-    await button("انتخاب مدل").click();
-    await p.getByRole("radio", { name, exact: true }).check();
-    await button("انجام شد").click();
+    await button(name).click();
   };
   try {
     django(`
@@ -94,6 +92,9 @@ owner.account.allowed_models.set(conn.models.all())
     await p.getByLabel("نام کاربری", { exact: true }).fill(user);
     await p.getByLabel("رمز عبور", { exact: true }).fill(password);
     await p.locator("form button.primary").click();
+    await choose(user + " Text");
+    assert.ok(await button("پیوست تصویر").isDisabled());
+    await button("گفتگوی تازه").click();
     await choose(user + " Visual");
     const attach = button("پیوست تصویر"),
       send = button("ارسال پیام");
@@ -153,10 +154,8 @@ owner.account.allowed_models.set(conn.models.all())
     await insert("drop");
     await insert("paste");
     await p.locator('.image-draft img[src^="/api/images/"]').nth(2).waitFor();
-    await choose(user + " Text");
-    assert.ok(await attach.isDisabled());
-    assert.ok(await send.isDisabled());
-    await choose(user + " Visual");
+    assert.equal(await button("انتخاب مدل").count(), 0);
+    assert.ok(await send.isEnabled());
     await p.setViewportSize({ width: 320, height: 680 });
     await p.waitForTimeout(350);
     assert.ok(
@@ -193,6 +192,8 @@ owner.account.allowed_models.set(conn.models.all())
     assert.deepEqual(requests[1].messages[0], requests[0].messages[0]);
     assert.equal(requests[1].messages.at(-1).content, "ادامه");
     await p.reload();
+    await p.locator(".account-trigger").click();
+    await button("تاریخچه گفتگوها").click();
     await button("گفتگوی تصویری").click();
     await p.locator(".turn-images img").nth(2).waitFor();
     await p.waitForTimeout(350);

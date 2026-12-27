@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { ChatLink } from "./ChatLink";
+import { Dialog } from "../ui";
 import {
   Layers3,
   ShieldCheck,
@@ -8,9 +10,77 @@ import {
   BookOpen,
   ExternalLink,
   FileDown,
+  Image as ImageIcon,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { ModelLogo } from "./CatalogPage";
 import { type MedicalModel, linkLabels } from "./schema";
+
+// Vite includes only the URLs here. Each model's files load on demand.
+const assets = import.meta.glob<string>(
+  "../assets/medical-models/*.{png,jpg,jpeg,pdf}",
+  { eager: true, import: "default", query: "?url" },
+);
+
+function CatalogPreview({ name, src }: { name: string; src: string }) {
+  const [open, setOpen] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  const title = "کاتالوگ " + name;
+  return (
+    <>
+      <section className="panel catalog-section catalog-preview">
+        <h2>
+          <ImageIcon />
+          پیش‌نمایش کاتالوگ
+        </h2>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={"نمایش تصویر کامل " + title}
+          onClick={() => setOpen(true)}
+        >
+          <img
+            src={src}
+            alt={title}
+            loading="lazy"
+            onError={() => setFailed(true)}
+          />
+          <span>
+            <Maximize2 />
+            نمایش تصویر کامل
+          </span>
+        </button>
+      </section>
+      {open && (
+        <Dialog
+          title={title}
+          onClose={() => {
+            setOpen(false);
+            setZoom(false);
+          }}
+        >
+          <div className="catalog-viewer">
+            <div className="catalog-viewport" tabIndex={zoom ? 0 : undefined}>
+              <img src={src} alt={title} data-zoom={zoom} />
+            </div>
+            <button type="button" onClick={() => setZoom(!zoom)}>
+              {zoom ? <ZoomOut /> : <ZoomIn />}
+              {zoom ? "نمایش کامل" : "بزرگ‌نمایی"}
+            </button>
+            <a href={src} target="_blank" rel="noopener noreferrer">
+              <ExternalLink />
+              تصویر اصلی
+            </a>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 type Row = [string, string | undefined | string[]];
 function Specs({ title, rows }: { title: string; rows: Row[] }) {
@@ -72,6 +142,10 @@ export function MissingPage() {
 }
 export function DetailPage({ model: m }: { model: MedicalModel }) {
   const back = "/medical-models" + location.search;
+  const base = "../assets/medical-models/" + m.slug;
+  const pdf = assets[base + ".pdf"];
+  const preview =
+    assets[base + ".png"] ?? assets[base + ".jpg"] ?? assets[base + ".jpeg"];
   const links = (Object.keys(linkLabels) as (keyof typeof linkLabels)[]).filter(
     (k) => m.links[k],
   );
@@ -94,10 +168,16 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
           )}
         </div>
         <ChatLink profile={m} />
-        <button className="print-profile" onClick={() => window.print()}>
-          <FileDown />
-          چاپ / ذخیره PDF
-        </button>
+        {pdf && (
+          <a
+            className="button download-profile"
+            href={pdf}
+            download={m.slug + ".pdf"}
+          >
+            <FileDown />
+            دانلود مشخصات کامل مدل
+          </a>
+        )}
       </header>
       {(m.description.fa || m.description.en) && (
         <section className="panel catalog-section">
@@ -137,6 +217,7 @@ export function DetailPage({ model: m }: { model: MedicalModel }) {
             ["روش آموزش", m.trainingMethods],
           ]}
         />
+        {preview && <CatalogPreview key={m.slug} name={m.name} src={preview} />}
       </div>
       <Specs
         title="کاربردها و قابلیت‌ها"

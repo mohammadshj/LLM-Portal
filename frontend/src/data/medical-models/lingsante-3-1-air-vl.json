@@ -1,0 +1,44 @@
+{
+  "id": "lingsante-3-1-air-vl",
+  "slug": "lingsante-3-1-air-vl",
+  "name": "LingSante-3.1 Air-VL",
+  "developer": "Ant Group / inclusionAI",
+  "description": {
+    "fa": "نسخهٔ چندوجهی خانوادهٔ LingSante است که تصویر پزشکی و متن را با هم پردازش می‌کند و می‌تواند پیش‌نویس گزارش رادیولوژی بنویسد."
+  },
+  "releaseYear": 2026,
+  "category": [
+    "چندوجهی"
+  ],
+  "aliases": [
+    "لینگ سانته",
+    "LingSante-3.1-air-VL"
+  ],
+  "parameters": [
+    "124B"
+  ],
+  "baseModel": "Ling-3.0-flash-VL",
+  "architecture": "Multimodal MoE",
+  "supportedLanguages": [
+    "چینی",
+    "انگلیسی"
+  ],
+  "license": "MIT",
+  "accessType": "وزن‌باز",
+  "trainingData": [
+    "تصاویر و گزارش‌های پزشکی"
+  ],
+  "clinicalApplications": [
+    "تحلیل تصویر قفسهٔ سینه",
+    "گزارش‌نویسی رادیولوژی"
+  ],
+  "capabilities": [
+    "پردازش متن و تصویر با پنجرهٔ زمینهٔ ۲۶۲٬۱۴۴ توکن"
+  ],
+  "limitations": [
+    "پشتیبانی رسمی از فارسی تأیید نشده است."
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/inclusionAI/LingSante-3.1-air-VL"
+  }
+}

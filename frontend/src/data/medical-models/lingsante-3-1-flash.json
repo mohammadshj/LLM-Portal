@@ -1,0 +1,46 @@
+{
+  "id": "lingsante-3-1-flash",
+  "slug": "lingsante-3-1-flash",
+  "name": "LingSante-3.1 Flash",
+  "developer": "Ant Group / inclusionAI",
+  "description": {
+    "fa": "مدلی متنی برای بررسی شواهد پزشکی و تحلیل پرونده‌های بالینی است. با اتصال به ابزارهای جست‌وجو می‌تواند مقالات مرتبط را هم بررسی کند."
+  },
+  "releaseYear": 2026,
+  "category": [
+    "متنی"
+  ],
+  "aliases": [
+    "لینگ سانته",
+    "LingSante-3.1-flash"
+  ],
+  "parameters": [
+    "560B"
+  ],
+  "baseModel": "Ling-3.1-flash",
+  "architecture": "Hybrid-linear MoE",
+  "supportedLanguages": [
+    "چینی",
+    "انگلیسی"
+  ],
+  "license": "MIT",
+  "accessType": "وزن‌باز",
+  "trainingData": [
+    "متون پزشکی و شواهد پژوهشی",
+    "گردش‌کارهای تعاملی پزشکی"
+  ],
+  "clinicalApplications": [
+    "بررسی راهنماهای بالینی",
+    "تحلیل پروندهٔ بیمار"
+  ],
+  "capabilities": [
+    "پردازش اسناد طولانی با پنجرهٔ زمینهٔ یک میلیون توکن"
+  ],
+  "limitations": [
+    "پشتیبانی رسمی از فارسی تأیید نشده است.",
+    "ورودی مستقیم تصویر ندارد."
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/inclusionAI/LingSante-3.1-flash"
+  }
+}

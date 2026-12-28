@@ -1,0 +1,45 @@
+{
+  "id": "medgemma-2-26b-moe",
+  "slug": "medgemma-2-26b-moe",
+  "name": "MedGemma 2 26B MoE",
+  "developer": "Google Research / Google Health AI Developer Foundations",
+  "description": {
+    "fa": "نسخهٔ چندوجهی MedGemma 2 با معماری ترکیب متخصصان است. برای تحلیل اسناد و تصاویر پزشکی و کار با ابزارها روی سرور طراحی شده است."
+  },
+  "releaseYear": 2026,
+  "releaseDate": "2026-12-03",
+  "logo": "/medical/logos/google.png",
+  "category": [
+    "چندوجهی"
+  ],
+  "aliases": [
+    "مدجما ۲",
+    "مد جما ۲",
+    "گوگل"
+  ],
+  "parameters": [
+    "25.2B"
+  ],
+  "baseModel": "Gemma 4",
+  "architecture": "MoE Decoder-only",
+  "license": "HAI-DEF Terms of Use",
+  "accessType": "دسترسی مشروط",
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "clinicalApplications": [
+    "پرسش و پاسخ بالینی",
+    "تحلیل تصاویر پزشکی"
+  ],
+  "capabilities": [
+    "استفاده از ابزارها",
+    "پردازش متن و تصویر با پنجرهٔ زمینهٔ 256K"
+  ],
+  "limitations": [
+    "حافظهٔ مورد نیاز برای استنتاج با دقت BF16 حدود ۵۸ گیگابایت است."
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/google/medgemma-2-26B-A4B-it",
+    "github": "https://github.com/Google-Health/medgemma"
+  }
+}

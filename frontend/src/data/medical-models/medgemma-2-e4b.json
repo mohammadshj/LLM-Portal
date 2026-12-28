@@ -1,0 +1,45 @@
+{
+  "id": "medgemma-2-e4b",
+  "slug": "medgemma-2-e4b",
+  "name": "MedGemma 2 E4B",
+  "developer": "Google Research / Google Health AI Developer Foundations",
+  "description": {
+    "fa": "نسخهٔ سبک‌تر MedGemma 2 برای پردازش متن و تصویر پزشکی است. نسخهٔ کم‌حجم آن با LiteRT-LM روی دستگاه‌های سازگار به‌صورت آفلاین اجرا می‌شود."
+  },
+  "releaseYear": 2026,
+  "releaseDate": "2026-12-03",
+  "logo": "/medical/logos/google.png",
+  "category": [
+    "چندوجهی"
+  ],
+  "aliases": [
+    "مدجما ۲",
+    "مد جما ۲",
+    "گوگل"
+  ],
+  "parameters": [
+    "حدود 8B"
+  ],
+  "baseModel": "Gemma 4",
+  "architecture": "Dense Decoder-only",
+  "license": "HAI-DEF Terms of Use",
+  "accessType": "دسترسی مشروط",
+  "supportedLanguages": [
+    "انگلیسی"
+  ],
+  "clinicalApplications": [
+    "پرسش و پاسخ بالینی",
+    "تحلیل تصاویر پزشکی"
+  ],
+  "capabilities": [
+    "استفاده از ابزارها",
+    "پردازش متن و تصویر با پنجرهٔ زمینهٔ 128K"
+  ],
+  "limitations": [
+    "حافظهٔ مورد نیاز برای استنتاج با دقت BF16 حدود ۱۸ گیگابایت است."
+  ],
+  "links": {
+    "huggingface": "https://huggingface.co/google/medgemma-2-E4B-it",
+    "github": "https://github.com/Google-Health/medgemma"
+  }
+}

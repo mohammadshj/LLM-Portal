@@ -109,7 +109,8 @@ def recover_reservations():
         with transaction.atomic():
             if Account.objects.select_for_update().filter(user_id=user_id).first():
                 count += _expire_locked(user_id, timezone.now())
-    return count
+    from .gateway.accounting import recover
+    return count + recover()
 
 
 def should_cancel(turn_id):
@@ -570,6 +571,45 @@ def _usage(reply, text, reasoning_bytes, usage):
     ), source
 
 
+def settle_usage(account, reply, text, reasoning_bytes, usage, *, turn=None):
+    """Account and work item are locked by the caller, which persists the terminal state."""
+    user_id = account.user_id
+    counts, source = _usage(reply, text, reasoning_bytes, usage)
+    # With no total or visible text, only the reported lower bound is chargeable.
+    accounted = counts.total
+    if accounted is None:
+        accounted = (counts.incoming or 0) + (
+            counts.outgoing or counts.reasoning or 0
+        )
+    if accounted > reply.reserved_tokens:
+        # Never underreport actual billable usage from a non-conforming service.
+        log.warning("llm_reported_usage_exceeds_hold reply_id=%s", reply.pk)
+    if accounted:
+        account.tokens_used += min(accounted, reply.reserved_tokens)
+        account.save(update_fields=["tokens_used"])
+    reply.input_tokens = counts.incoming
+    reply.output_tokens = counts.outgoing
+    reply.total_tokens = counts.total
+    reply.cached_input_tokens = counts.cached
+    reply.reasoning_tokens = counts.reasoning
+    reply.usage_source = source
+    entry = billing.settle(account, turn, reply, counts, source, accounted)
+    if entry or accounted:
+        ledger, _ = ModelUsage.objects.get_or_create(
+            user_id=user_id, model_id=reply.model_id
+        )
+        ledger.input_tokens += counts.incoming or 0
+        ledger.output_tokens += counts.outgoing or 0
+        ledger.unsplit_tokens += (
+            accounted - (counts.incoming or 0) - (counts.outgoing or 0)
+        )
+        if entry:
+            ledger.billed_rial -= entry.amount_rial
+            ledger.billed_requests += 1
+        ledger.save()
+    return accounted
+
+
 def finish_reply(
     reply_id,
     status,
@@ -605,46 +645,14 @@ def finish_reply(
             if not turn.cancel_requested and not reply.cancel_requested:
                 turn.cancel_requested = True
                 turn.save(update_fields=["cancel_requested"])
-        counts, source = _usage(reply, text, reasoning_bytes, usage)
-        # With no total or visible text, only the reported lower bound is chargeable.
-        accounted = counts.total
-        if accounted is None:
-            accounted = (counts.incoming or 0) + (
-                counts.outgoing or counts.reasoning or 0
-            )
-        if accounted > reply.reserved_tokens:
-            # Never underreport actual billable usage from a non-conforming service.
-            log.warning("llm_reported_usage_exceeds_hold reply_id=%s", reply.pk)
-        if accounted:
-            account.tokens_used += min(accounted, reply.reserved_tokens)
-            account.save(update_fields=["tokens_used"])
         reply.response_duration_ms = (
             None if error == EXPIRED else reply.elapsed_ms(finished_at)
         )
         reply.status = status
         reply.content = text
-        reply.input_tokens = counts.incoming
-        reply.output_tokens = counts.outgoing
-        reply.total_tokens = counts.total
-        reply.cached_input_tokens = counts.cached
-        reply.reasoning_tokens = counts.reasoning
         reply.reasoning_content = reasoning
-        reply.usage_source = source
         reply.error = error[:240]
-        entry = billing.settle(account, turn, reply, counts, source, accounted)
-        if entry or accounted:
-            ledger, _ = ModelUsage.objects.get_or_create(
-                user_id=user_id, model_id=reply.model_id
-            )
-            ledger.input_tokens += counts.incoming or 0
-            ledger.output_tokens += counts.outgoing or 0
-            ledger.unsplit_tokens += (
-                accounted - (counts.incoming or 0) - (counts.outgoing or 0)
-            )
-            if entry:
-                ledger.billed_rial -= entry.amount_rial
-                ledger.billed_requests += 1
-            ledger.save()
+        settle_usage(account, reply, text, reasoning_bytes, usage, turn=turn)
         reply.reserved_tokens = 0
         reply.save(
             update_fields=[

@@ -4,7 +4,15 @@ from django.db import transaction
 from django.db.models import Sum, Q, Count
 
 from portal import billing, pricing
-from portal.models import Account, CreditTransaction, LanguageModel, Message, ModelUsage
+from portal.models import (
+    Account,
+    CreditTransaction,
+    LanguageModel,
+    Message,
+    ModelUsage,
+    APIRequest,
+    APIKey,
+)
 
 
 class Command(BaseCommand):
@@ -54,6 +62,24 @@ class Command(BaseCommand):
                     ).aggregate(n=Sum("reserved_credit_rial"))["n"]
                     or 0
                 )
+                api_holds = APIRequest.objects.filter(user_id=uid, status="running")
+                holds += api_holds.aggregate(n=Sum("reserved_credit_rial"))["n"] or 0
+                by_key = dict(
+                    api_holds.values_list("key_id").annotate(
+                        n=Sum("reserved_credit_rial")
+                    )
+                )
+                debits = dict(
+                    entries.filter(api_request__isnull=False)
+                    .values_list("api_request__key_id")
+                    .annotate(n=Sum("amount_rial"))
+                )
+                for key in APIKey.objects.filter(user_id=uid):
+                    if key.held_rial != by_key.get(
+                        key.pk, 0
+                    ) or key.spent_rial != -debits.get(key.pk, 0):
+                        failures += 1
+                        self.stderr.write(f"Mismatch key_id={key.pk}")
                 sums = {
                     model: (-value, count)
                     for model, value, count in entries.filter(kind="usage")

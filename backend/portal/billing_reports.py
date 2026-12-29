@@ -148,6 +148,8 @@ def filtered(request, admin, skip_model=False):
         val = number_param(params, key)
         if val and not (skip_model and key == "model"):
             rows = rows.filter(**{field: val})
+    if params.get("channel") in ("api", "chat"):
+        rows = rows.filter(kind="usage", api_request__isnull=params["channel"] == "chat")
     if admin and params.get("q"):
         rows = rows.filter(user__username__icontains=params["q"][:150])
     if admin and params.get("provider"):

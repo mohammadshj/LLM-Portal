@@ -47,6 +47,7 @@ class ProviderEvent:
     total_tokens: int | None = None
     reasoning_tokens: int | None = None
     cached_input_tokens: int | None = None
+    finish_reason: str | None = None
 
 
 def _log(model, code, status, started, *, warning=True):
@@ -286,8 +287,10 @@ def _json_events(data, details, expose):
         yield ProviderEvent("reasoning_delta", text=reasoning)
     if text:
         yield ProviderEvent("delta", text=text)
-    _check_answer(text.strip(), bool(reasoning), choice.get("finish_reason"))
-    yield ProviderEvent("done")
+    finish = choice.get("finish_reason")
+    if not (details.get("allow_length") and finish == "length" and text.strip()):
+        _check_answer(text.strip(), bool(reasoning), finish)
+    yield ProviderEvent("done", finish_reason=finish)
 
 
 def _demo(model, messages):
@@ -402,11 +405,12 @@ async def _stream_chunks(response, details, expose):
         raise ProviderError(
             "ارتباط پیش از دریافت پایان پاسخ سرویس قطع شد.", code="stream_incomplete"
         )
-    _check_answer(visible, reasoning, finish)
-    yield ProviderEvent("done")
+    if not (details.get("allow_length") and finish == "length" and visible):
+        _check_answer(visible, reasoning, finish)
+    yield ProviderEvent("done", finish_reason=finish)
 
 
-async def stream_complete(model, messages, level=None):
+async def stream_complete(model, messages, level=None, *, generation=None):
     """Yield visible deltas as bytes arrive. One POST per model; closing releases the HTTP socket."""
     if model.provider == "demo":
         text, incoming, outgoing = _demo(model, messages)
@@ -424,6 +428,9 @@ async def stream_complete(model, messages, level=None):
                     "خواندن تصویر پیوست‌شده ممکن نیست.", code="image_unavailable"
                 ) from None
         url, headers, payload = _target(model, messages, level)
+        if generation is not None:
+            details["allow_length"] = True
+            payload.update(generation)
         expose = (
             model.reasoning_policy != "hidden"
             and payload.get("thinking", {}).get("type") != "disabled"

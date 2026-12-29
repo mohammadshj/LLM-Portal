@@ -1,4 +1,5 @@
 import os
+from ipaddress import ip_network
 import json
 from pathlib import Path
 
@@ -164,6 +165,11 @@ VISION_CONTEXT_BYTES = image_limit("VISION_CONTEXT_BYTES", 16777216, 33554432)
 VISION_UPLOAD_HOURS = image_limit("VISION_UPLOAD_HOURS", 24, 168)
 
 EXCHANGE_RATE_ENABLED = os.getenv("EXCHANGE_RATE_ENABLED", "true").lower() == "true"
+GATEWAY_TRUSTED_PROXIES = tuple(
+    ip_network(value.strip())
+    for value in os.getenv("GATEWAY_TRUSTED_PROXIES", "").split(",")
+    if value.strip()
+)
 EXCHANGE_RATE_DEFAULTS = {
     "refresh_seconds": int(os.getenv("EXCHANGE_RATE_REFRESH_SECONDS", "300")),
     "timeout_seconds": int(os.getenv("EXCHANGE_RATE_REQUEST_TIMEOUT_SECONDS", "10")),

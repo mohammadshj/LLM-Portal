@@ -18,6 +18,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     stop_grace_period: 35s
+    command: ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--timeout-graceful-shutdown", "25", "--no-proxy-headers", "--no-access-log"]
     env_file: .env
     environment:
       POSTGRES_HOST: db
@@ -74,7 +75,7 @@ services:
         while true; do
           python manage.py recover_reservations
           if [ "$$((minute % 60))" -eq 0 ]; then python manage.py purge_uploads; fi
-          if [ "$$minute" -eq 0 ]; then python manage.py purge_history; python manage.py purge_uploads --sweep; fi
+          if [ "$$minute" -eq 0 ]; then python manage.py purge_history; python manage.py purge_uploads --sweep; python manage.py purge_api_metadata; fi
           minute=$$(( (minute + 1) % 1440 ))
           sleep 60
         done

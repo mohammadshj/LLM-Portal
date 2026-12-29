@@ -1,11 +1,19 @@
 from django.urls import path
 
 from . import image_views, views
+from .gateway import panel
 from .exchange_admin import ExchangeAdmin
 from .provider_admin import ProviderAdmin
 from . import billing_reports, access_admin, operations_admin
 
 urlpatterns = [
+    path("api-keys/", panel.mine),
+    path("api-keys/<int:pk>/", panel.mine),
+    path("api-keys/<int:pk>/reveal/", panel.handoff),
+    path("admin/api-keys/", panel.Keys.as_view()),
+    path("admin/api-keys/<int:pk>/", panel.Keys.as_view()),
+    path("admin/api-keys/users/<int:pk>/models/", panel.Choices.as_view()),
+    path("admin/api-keys/report/", panel.dashboard),
     path("images/", image_views.ImageUpload.as_view()),
     path("images/<uuid:pk>/", image_views.ImageAccess.as_view()),
     path("admin/exchange-rate/", ExchangeAdmin.as_view()),

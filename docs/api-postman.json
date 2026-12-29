@@ -1,0 +1,97 @@
+{
+  "info": {
+    "name": "LLM Portal API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{PORTAL_API_KEY}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://portal.example.com/v1"
+    },
+    {
+      "key": "model_id",
+      "value": "model-1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List available models",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/models"
+      }
+    },
+    {
+      "name": "Retrieve model",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/models/{{model_id}}"
+      }
+    },
+    {
+      "name": "Chat completion",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/chat/completions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"{{model_id}}\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"سلام\"\n    }\n  ],\n  \"stream\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Chat completion (SSE)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/chat/completions",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"{{model_id}}\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"سلام\"\n    }\n  ],\n  \"stream\": true,\n  \"stream_options\": {\n    \"include_usage\": true\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "Key usage",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/usage"
+      }
+    },
+    {
+      "name": "Balance in IRR",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/balance"
+      }
+    },
+    {
+      "name": "Key information",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/key/info"
+      }
+    }
+  ]
+}

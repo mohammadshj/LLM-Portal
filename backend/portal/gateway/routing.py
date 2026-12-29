@@ -122,8 +122,6 @@ class Plan:
 def plan(request, key, config) -> Plan:
     if request.content_type != "application/json":
         raise Failure(400, "invalid_json")
-    if len(request.body) > config.max_bytes:
-        raise Failure(413, "payload_too_large")
     try:
         data = json.loads(request.body.decode())
         json.dumps(data, ensure_ascii=False, allow_nan=False).encode()

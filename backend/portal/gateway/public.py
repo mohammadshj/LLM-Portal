@@ -41,7 +41,12 @@ def info(key: APIKey) -> dict:
 
 
 def model_info(model):
-    return {"id": model.public_id, "object": "model", "owned_by": "portal"}
+    return {
+        "id": model.public_id,
+        "object": "model",
+        "owned_by": "portal",
+        "created": int(model.public_created_at.timestamp()),
+    }
 
 
 def read(row: APIRequest, params, model_id: str | None) -> dict:
@@ -71,6 +76,8 @@ def begin(request, endpoint: str) -> tuple[GatewaySettings, APIRequest]:
     identity = authenticate(request.META)
     if request.method != ("POST" if endpoint == reports.CHAT else "GET"):
         raise Failure(405, "method_not_allowed")
+    if len(request.body) > config.max_bytes:
+        raise Failure(413, "payload_too_large")
     if set(request.GET) - ({"from", "to"} if endpoint == "usage" else set()):
         raise Failure(400, "unsupported_parameter")
     return config, accounting.start(

@@ -150,7 +150,10 @@ class ModelConnection(models.Model):
 
 
 class LanguageModel(models.Model):
-    public_alias = models.SlugField("نام مستعار API", max_length=80, unique=True, null=True, blank=True)
+    public_alias = models.SlugField(
+        "نام مستعار API", max_length=80, unique=True, null=True, blank=True
+    )
+    public_created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     @property
     def public_id(self):

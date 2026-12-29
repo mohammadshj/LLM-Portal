@@ -196,9 +196,11 @@ class GatewayTests(GatewayFixture, TransactionTestCase):
             "Bearer wrong",
             "Basic " + self.raw,
             "Bearer " + self.raw + "x",
-            "Bearer " + self.raw[:-4] + "xxxx",
+            "Bearer " + self.raw[:-1] + ("x" if self.raw[-1] != "x" else "y"),
         ):
-            self.assertEqual(self.get(HTTP_AUTHORIZATION=value).status_code, 401)
+            denied = self.get(HTTP_AUTHORIZATION=value)
+            self.assertEqual(denied.status_code, 401)
+            self.assertTrue(denied["X-Request-ID"])
         self.assertEqual(
             self.client.get("/api/auth/me/", **self.headers).status_code, 403
         )
@@ -227,6 +229,40 @@ class GatewayTests(GatewayFixture, TransactionTestCase):
         self.user.is_active = False
         self.user.save()
         self.assertEqual(self.get().json()["error"]["code"], "account_disabled")
+
+    def test_public_model_id_and_alias(self):
+        first = self.get().json()["data"][0]
+        self.assertIsInstance(first["created"], int)
+        self.assertNotIn("example.org", str(first))
+        self.model.name = "renamed"
+        self.model.save()
+        self.assertEqual(self.get().json()["data"], [first])
+        self.model.public_alias = "example"
+        self.model.save()
+        self.assertEqual(self.get("models/alias-example").json()["id"], "alias-example")
+        self.assertEqual(self.get("models/" + first["id"]).status_code, 404)
+
+    def test_usage_and_handoff_are_scoped_by_owner_and_key(self):
+        other = APIKey.objects.create(
+            user=self.user,
+            created_by=self.admin,
+            name="another",
+            expires_at=self.key.expires_at,
+        )
+        raw = auth.reveal(self.user, other.pk)
+        row = self.make_hold()
+        accounting.finish(row, usage=Usage(1, 2, 3))
+        self.assertEqual(
+            self.get("usage", HTTP_AUTHORIZATION="Bearer " + raw).json()["requests"], 0
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(f"/api/api-keys/{self.key.pk}/").status_code, 404
+        )
+        self.assertEqual(
+            self.get("usage?from=2020-01-02&to=2020-01-01").status_code, 400
+        )
+        self.assertEqual(self.get("usage?to=2020-01-01").json()["requests"], 0)
 
     def test_model_grants(self):
         other = self.add_model(

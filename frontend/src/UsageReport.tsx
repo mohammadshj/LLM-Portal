@@ -206,7 +206,8 @@ export function UsageReport({
     if (!admin) {
       setSummaryError("");
       api<{ cost_today: number; cost_month: number }>(
-        "credits/summary/report/",
+        "credits/summary/report/?channel=" +
+          encodeURIComponent(filters.channel || ""),
         "GET",
         undefined,
         ctl.signal,
@@ -222,7 +223,10 @@ export function UsageReport({
     setSummary(null);
     setSummaryError("");
     api<Summary>(
-      "admin/billing/summary/?user=" + encodeURIComponent(filters.user || ""),
+      "admin/billing/summary/?user=" +
+        encodeURIComponent(filters.user || "") +
+        "&channel=" +
+        encodeURIComponent(filters.channel || ""),
       "GET",
       undefined,
       ctl.signal,
@@ -234,7 +238,14 @@ export function UsageReport({
         if (!ctl.signal.aborted) setSummaryError(e.message);
       });
     return () => ctl.abort();
-  }, [admin, filters.user, user.credit_version, section, version]);
+  }, [
+    admin,
+    filters.user,
+    filters.channel,
+    user.credit_version,
+    section,
+    version,
+  ]);
   function change(key: string, value: string) {
     setFilters((old) => ({ ...old, [key]: value }));
     setPage(1);
@@ -351,6 +362,17 @@ export function UsageReport({
         </nav>
       )}
       <div className="billing-filters">
+        <label>
+          نوع مصرف
+          <Select
+            value={filters.channel ?? ""}
+            onChange={(e) => change("channel", e.target.value)}
+          >
+            <option value="">همه</option>
+            <option value="chat">چت</option>
+            <option value="api">API</option>
+          </Select>
+        </label>
         {(admin
           ? ["q", "user", "model", "connection", "provider", "from", "to"]
           : ["model", "from", "to"]

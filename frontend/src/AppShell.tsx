@@ -18,10 +18,12 @@ import { models } from "./catalog/data";
 
 import "./shell.css";
 
+const MyKeys = lazy(() => import("./gateway/MyKeys"));
 const PublicPortal = lazy(() =>
   import("./landing/PublicPortal").then((m) => ({ default: m.PublicPortal })),
 );
 function pageTitle(path: string) {
+  if (path === "/api-keys") return "کلیدهای API من";
   return path === "/"
     ? "صفحه اصلی"
     : path === "/medical-models"
@@ -216,7 +218,11 @@ export function AppShell({
               </main>
             }
           >
-            <PublicPortal key={path} path={path} notice={info} />
+            {path === "/api-keys" && session ? (
+              <MyKeys />
+            ) : (
+              <PublicPortal key={path} path={path} notice={info} />
+            )}
           </Suspense>
         )}
         {children}

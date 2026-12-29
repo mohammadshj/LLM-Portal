@@ -2,6 +2,7 @@ import { Select } from "../Select";
 import { useContext, useState, type FormEvent } from "react";
 import {
   Plus,
+  KeyRound,
   Pencil,
   Wallet,
   ChartColumn,
@@ -870,6 +871,11 @@ function UsersList({ finance }: { finance: boolean }) {
                       {(
                         [
                           [Pencil, "ویرایش", () => edit(u.id)],
+                          [
+                            KeyRound,
+                            "کلیدهای API",
+                            () => go("/settings/api-keys/?user=" + u.id),
+                          ],
                           [Wallet, "تغییر اعتبار", () => fund([u])],
                           [
                             ChartColumn,

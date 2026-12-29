@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Search,
   Wallet,
+  KeyRound,
 } from "lucide-react";
 import type { Conversation, User } from "./types";
 import type { useHistory } from "./useHistory";
@@ -258,6 +259,15 @@ export function AccountMenu({
           >
             <ChartColumn />
             گزارش مصرف حساب
+          </button>
+          <button
+            onClick={() => {
+              close();
+              navigate("/api-keys/");
+            }}
+          >
+            <KeyRound />
+            کلیدهای API من
           </button>
           {user.is_staff ? (
             <button

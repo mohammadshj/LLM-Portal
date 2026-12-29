@@ -15,6 +15,10 @@ The runner also syncs the loopback HTTP model catalog using an exact, test-proce
 
 The revision scenario edits the first turn of a three-model chat and switches between branches before and after a reload. It checks the inherited model settings, restores a follow-up turn and verifies that browsing makes no additional provider calls. It also checks an incomplete streamed formula, a completed KaTeX fraction, literal code, Persian text direction and local horizontal scrolling for a long formula at 320 px in both themes.
 
+## API gateway
+
+For the gateway scenario see [the isolated test setup](../../docs/api-deployment.md#tests). Run `node tests/browser/gateway.cjs` with the four disposable provider test account variables, `PORTAL_TEST_URL` (without a trailing slash), and an enabled gateway. The member should have no keys and one authorized free text model. The test persists key history. Set `PORTAL_TEST_MOCK=1` **only** with the loopback mock as the sole eligible model. This sends a streaming completion. Set `PORTAL_TEST_EXPIRED=1` to also assert an existing expired key in the first admin page.
+
 ## Shared Select
 
 Run the standalone form and keyboard checks against the frontend Vite dev server with the same Playwright installation. They use a local test page and need no backend or credentials.

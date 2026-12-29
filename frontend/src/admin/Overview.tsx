@@ -1,4 +1,5 @@
 import { Select } from "../Select";
+import PolicyForm from "../gateway/Policy";
 import { useContext, useState } from "react";
 import {
   Users,
@@ -183,57 +184,60 @@ function System() {
   const { ask, dialog } = useCommit();
   if (!data) return <Feedback error={error} retry={refresh} />;
   return (
-    <section className="adm-card adm-system">
-      <h2>تنظیمات قابل تغییر در لحظه</h2>
-      <form
-        className="adm-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          ask({
-            text: "تنظیمات مقایسه و اعتبار حساب‌های جدید ذخیره شود؟",
-            path: "system/",
-            body: {
-              comparison: f.has("comparison"),
-              default_credit: f.get("credit"),
-            },
-            done: refresh,
-          });
-        }}
-      >
-        <label>
-          <input
-            name="comparison"
-            type="checkbox"
-            defaultChecked={data.comparison}
-          />
-          مقایسهٔ هم‌زمان حداکثر سه مدل
-        </label>
-        <small>در صورت خاموش بودن، در هر نوبت فقط یک مدل پاسخ می‌دهد.</small>
-        <label>
-          اعتبار پیش‌فرض کاربران جدید (تومان)
-          <input
-            name="credit"
-            type="number"
-            step="0.1"
-            max="100000000000000"
-            min="0"
-            dir="ltr"
-            required
-            defaultValue={data.default_credit_rial / 10}
-          />
-        </label>
-        <small>
-          اعتبار کاربران موجود تغییر نمی‌کند. صفر یعنی بدون اعتبار اولیه.
-        </small>
-        <button className="primary">ذخیرهٔ تنظیمات</button>
-      </form>
-      {dialog}
-      <p>
-        سیاست شبکه، کلید رمزگذاری، پایگاه داده و مهلت اتصال در محیط استقرار
-        تنظیم می‌شوند و تغییر آن‌ها به راه‌اندازی دوبارهٔ سرویس نیاز دارد.
-      </p>
-    </section>
+    <>
+      <section className="adm-card adm-system">
+        <h2>تنظیمات قابل تغییر در لحظه</h2>
+        <form
+          className="adm-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            ask({
+              text: "تنظیمات مقایسه و اعتبار حساب‌های جدید ذخیره شود؟",
+              path: "system/",
+              body: {
+                comparison: f.has("comparison"),
+                default_credit: f.get("credit"),
+              },
+              done: refresh,
+            });
+          }}
+        >
+          <label>
+            <input
+              name="comparison"
+              type="checkbox"
+              defaultChecked={data.comparison}
+            />
+            مقایسهٔ هم‌زمان حداکثر سه مدل
+          </label>
+          <small>در صورت خاموش بودن، در هر نوبت فقط یک مدل پاسخ می‌دهد.</small>
+          <label>
+            اعتبار پیش‌فرض کاربران جدید (تومان)
+            <input
+              name="credit"
+              type="number"
+              step="0.1"
+              max="100000000000000"
+              min="0"
+              dir="ltr"
+              required
+              defaultValue={data.default_credit_rial / 10}
+            />
+          </label>
+          <small>
+            اعتبار کاربران موجود تغییر نمی‌کند. صفر یعنی بدون اعتبار اولیه.
+          </small>
+          <button className="primary">ذخیرهٔ تنظیمات</button>
+        </form>
+        {dialog}
+        <p>
+          سیاست شبکه، کلید رمزگذاری، پایگاه داده و مهلت اتصال در محیط استقرار
+          تنظیم می‌شوند و تغییر آن‌ها به راه‌اندازی دوبارهٔ سرویس نیاز دارد.
+        </p>
+      </section>
+      <PolicyForm />
+    </>
   );
 }
 

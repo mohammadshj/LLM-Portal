@@ -31,6 +31,8 @@ const labels: Record<string, string> = {
   reference: "مرجع",
   request_id: "شناسه درخواست",
   reply_id: "شناسه پاسخ",
+  api_request__key_id: "شناسه کلید API",
+  api_request__key__name: "نام کلید API",
   status: "وضعیت",
   source: "منبع",
   input_price: "تعرفهٔ ورودی هر میلیون",

@@ -2,6 +2,7 @@ import { adminSection } from "./routes";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Coins,
+  KeyRound,
   LayoutDashboard,
   Blocks,
   Boxes,
@@ -28,6 +29,8 @@ import { AdminContext, Loading, type LinkTo } from "./common";
 import "../providers.css";
 import "./admin.css";
 const Exchange = lazy(() => import("./Exchange"));
+const Keys = lazy(() => import("../gateway/Keys"));
+const Reports = lazy(() => import("../gateway/Reports"));
 const Providers = lazy(() => import("../Providers"));
 const Models = lazy(() => import("./Models"));
 const People = lazy(() => import("./People"));
@@ -41,9 +44,11 @@ const sections = [
   ["models", "مدل‌ها", Boxes],
   ["users", "کاربران", Users],
   ["access", "گروه‌ها و دسترسی‌ها", ShieldCheck],
+  ["api-keys", "مدیریت کلیدهای API", KeyRound],
   ["billing", "مدیریت اعتبار", Wallet],
   ["usage", "گزارش مصرف", ChartColumn],
   ["transactions", "تراکنش‌ها", ReceiptText],
+  ["api-usage", "گزارش API", ChartColumn],
   ["exchange-rate", "مدیریت نرخ ارز", Coins],
   ["system", "تنظیمات سامانه", SlidersHorizontal],
   ["logs", "گزارش فعالیت", History],
@@ -109,10 +114,10 @@ export default function AdminLayout({
           const href = "/settings/" + (id ? id + "/" : "");
           return (
             <div key={id}>
-              {[0, 3, 5, 8].includes(i) && (
+              {[0, 3, 6, 10].includes(i) && (
                 <small>
                   {
-                    { 0: "مدیریت", 3: "حساب‌ها", 5: "امور مالی", 8: "سامانه" }[
+                    { 0: "مدیریت", 3: "حساب‌ها", 6: "امور مالی", 10: "سامانه" }[
                       i
                     ]
                   }
@@ -196,7 +201,11 @@ export default function AdminLayout({
             }
           >
             <Suspense fallback={<Loading />}>
-              {key === "exchange-rate" ? (
+              {key === "api-keys" ? (
+                <Keys />
+              ) : key === "api-usage" ? (
+                <Reports />
+              ) : key === "exchange-rate" ? (
                 <Exchange />
               ) : key === "providers" ? (
                 <Providers />

@@ -83,7 +83,7 @@ function App() {
     path === "/" && new URLSearchParams(location.search).has("billing");
   const comparisonRoute = path === "/chat/compare";
   const screen = legacyReport || comparisonRoute ? "/chat" : path;
-  const requiresLogin = admin || screen === "/chat";
+  const requiresLogin = admin || screen === "/chat" || screen === "/api-keys";
   useEffect(() => {
     if (requiresLogin && !user) {
       document.title = "ورود به پورتال | " + brand.organization;

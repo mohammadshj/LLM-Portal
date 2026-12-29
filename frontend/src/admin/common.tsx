@@ -41,7 +41,12 @@ export function params(values: Record<string, string | number>) {
       .map(([k, v]) => [k, String(v)]),
   ).toString();
 }
-export function useResource<T>(path: string, delay = 0, pollMs = 0) {
+export function useResource<T>(
+  path: string,
+  delay = 0,
+  pollMs = 0,
+  scope = "admin/",
+) {
   const [tick, refresh] = useState(0);
   const key = path + "#" + tick;
   const [state, set] = useState<{ key: string; data?: T; error?: string }>();
@@ -49,7 +54,7 @@ export function useResource<T>(path: string, delay = 0, pollMs = 0) {
     if (!path) return;
     const c = new AbortController();
     const load = () =>
-      api<T>("admin/" + path, "GET", undefined, c.signal)
+      api<T>(scope + path, "GET", undefined, c.signal)
         .then((data) => {
           if (!c.signal.aborted) set({ key, data });
         })
@@ -67,7 +72,7 @@ export function useResource<T>(path: string, delay = 0, pollMs = 0) {
       clearTimeout(timer);
       clearInterval(interval);
     };
-  }, [path, key, delay, pollMs]);
+  }, [path, key, delay, pollMs, scope]);
   const current = state?.key === key ? state : undefined;
   return {
     data: current?.data,

@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from decimal import Decimal
 from ipaddress import ip_network
 from threading import Barrier
 from unittest.mock import patch
@@ -9,11 +10,16 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connections
-from django.test import TransactionTestCase, skipUnlessDBFeature, override_settings
+from django.test import (
+    Client,
+    TransactionTestCase,
+    skipUnlessDBFeature,
+    override_settings,
+)
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from . import billing, services
+from . import billing, services, exchange_rate
 from .gateway import accounting, auth, routing
 from .gateway.errors import Failure
 from .models import (
@@ -85,6 +91,105 @@ class GatewayFixture:
 
 
 class GatewayTests(GatewayFixture, TransactionTestCase):
+    def test_disabled_gate_and_csrf(self):
+        GatewaySettings.objects.all().delete()
+        self.assertEqual(self.get().status_code, 503)
+        path = "/api/admin/api-keys/settings/"
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.admin)
+        self.assertEqual(
+            strict.post(path, {}, content_type="application/json").status_code, 403
+        )
+        strict.force_login(self.user)
+        self.assertEqual(
+            strict.post(
+                f"/api/api-keys/{self.key.pk}/reveal/",
+                {},
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self.client.force_login(self.admin)
+        form = self.client.get(path).json()
+        form.update(enabled=True, confirm=True, base_url="https://api.example.org/v1")
+        self.assertEqual(
+            self.client.post(path, form, content_type="application/json").status_code,
+            200,
+        )
+        self.assertEqual(self.get().status_code, 200)
+        form.update(max_bytes=2000000)
+        self.assertEqual(
+            self.client.post(path, form, content_type="application/json").status_code,
+            400,
+        )
+
+    def test_price_book_and_partial_usage(self):
+        def set_rate(amount):
+            exchange_rate.update_policy(
+                self.admin,
+                "manual",
+                dict(
+                    toman=Decimal(amount),
+                    reason="test",
+                    valid_until=timezone.now() + timedelta(hours=1),
+                ),
+            )
+
+        set_rate(100000)
+        LanguageModel.objects.update(
+            pricing_currency="USD",
+            input_price_per_million_usd=2,
+            output_price_per_million_usd=4,
+            markup_percent=10,
+        )
+        row = self.make_hold()
+        set_rate(120000)
+        accounting.finish(row, usage=Usage(None, None, 10, 2))
+        posting = CreditTransaction.objects.get(kind="usage")
+        self.assertEqual(posting.exchange_rate_snapshot_rial, 1000000)
+        self.assertEqual(posting.amount_rial, -27)
+        self.assertEqual(posting.source, "partial")
+        self.assertEqual(posting.unsplit_tokens, 10)
+        call_command("audit_billing")
+
+    def test_denial_release_retry_and_no_ledger_for_rejected_work(self):
+        billing.change_credit(self.user.pk, "set", 1, "lower", "test")
+        with patch("portal.providers.stream_complete") as upstream:
+            response = self.send()
+            self.assertEqual(response.json()["error"]["code"], "insufficient_quota")
+            upstream.assert_not_called()
+        self.assertFalse(CreditTransaction.objects.filter(kind="usage").exists())
+        self.assertFalse(APIRequest.objects.filter(status="running").exists())
+        self.assertEqual(self.get("balance").json()["credit_reserved_rial"], 0)
+
+    def test_retention_and_csv(self):
+        row = self.make_hold()
+        accounting.finish(row, usage=Usage(1, 2, 3))
+        self.get()
+        APIRequest.objects.update(finished_at=timezone.now() - timedelta(days=91))
+        call_command("purge_api_metadata")
+        self.assertEqual(APIRequest.objects.get().pk, row.pk)
+        APIKey.objects.update(name="=unsafe")
+        self.client.force_login(self.admin)
+        response = self.client.get("/api/admin/api-keys/report/?export=csv")
+        csv = b"".join(response.streaming_content)
+        self.assertIn(b"'=unsafe", csv)
+        self.assertNotIn(self.raw.encode(), csv)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_rate_race_and_tpm_reconciliation(self):
+        APIKey.objects.update(concurrency=1, tpm=122)
+        self.assertEqual(self.parallel([self.make_hold] * 2), [False, True])
+        accounting.finish(APIRequest.objects.get(), usage=Usage(1, 1, 2))
+        self.assertEqual(self.make_hold().reserved_tokens, 120)
+
+    def test_private_data_absent_from_logs(self):
+        with self.assertLogs("django.request", level="WARNING") as logs:
+            self.send(headers={"Authorization": self.raw})
+        self.assertNotIn(self.raw, str(logs.output))
+        self.assertNotIn("private", str(logs.output))
+        self.assertNotIn(self.raw, repr(list(APIKey.objects.values())))
+
     def test_authentication(self):
         for value in (
             "",

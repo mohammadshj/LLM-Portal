@@ -17,6 +17,26 @@ from .auth import record
 from .routing import eligible
 
 
+class Policy(serializers.ModelSerializer):
+    class Meta:
+        model = GatewaySettings
+        fields = (
+            "enabled",
+            "base_url",
+            "default_days",
+            "max_days",
+            "warning_days",
+            "rpm",
+            "tpm",
+            "concurrency",
+            "limit_rial",
+            "max_messages",
+            "max_bytes",
+            "timeout",
+            "retention_days",
+        )
+
+
 class Settings(Confirmed):
     user = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     name = serializers.CharField(max_length=100)
@@ -47,7 +67,7 @@ def interval(start, end):
     if (
         not end
         or end <= max(now, start)
-        or end > max(start, now) + timedelta(days=GatewaySettings.current().max_days)
+        or end - max(start, now) > timedelta(days=GatewaySettings.current().max_days)
     ):
         raise ValidationError(
             "تاریخ انقضا باید پس از شروع و اکنون و در محدوده مجاز باشد."

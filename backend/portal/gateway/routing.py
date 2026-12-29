@@ -62,7 +62,7 @@ def lookup(value):
     raise Failure(404, "model_not_found", "model")
 
 
-def resolve(key, value):
+def resolve(key, value: str) -> LanguageModel:
     if not isinstance(value, str) or not value:
         raise Failure(400, "invalid_request_error", "model")
     model = next(eligible(key.user, key, value), None)
@@ -119,7 +119,7 @@ class Plan:
     include_usage: bool
 
 
-def plan(request, key, config):
+def plan(request, key, config) -> Plan:
     if request.content_type != "application/json":
         raise Failure(400, "invalid_json")
     if len(request.body) > config.max_bytes:

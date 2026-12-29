@@ -110,6 +110,7 @@ def recover_reservations():
             if Account.objects.select_for_update().filter(user_id=user_id).first():
                 count += _expire_locked(user_id, timezone.now())
     from .gateway.accounting import recover
+
     return count + recover()
 
 
@@ -544,13 +545,13 @@ def select_version(user, conversation, anchor, target, expected_leaf):
         chat.messages.filter(pk=target).update(selected_version=True)
 
 
-def _usage(reply, text, reasoning_bytes, usage):
+def _usage(reply, output_bytes, reasoning_bytes, usage):
     if isinstance(usage, tuple):
         incoming, outgoing = usage
         usage = Usage(incoming, outgoing, incoming + outgoing)
     if usage is not None and usage.total is not None:
         return usage, "reported"
-    if not text and not reasoning_bytes:
+    if not output_bytes and not reasoning_bytes:
         return (usage, "partial") if usage else (Usage(None, None, None), "unknown")
     # When only one side was reported, estimate only the missing side.
     usage = usage or Usage(None, None, None)
@@ -561,7 +562,7 @@ def _usage(reply, text, reasoning_bytes, usage):
         reasoning_estimate = (
             reasoning_bytes if usage.reasoning is None else usage.reasoning
         )
-        size = len(text.encode()) + reasoning_estimate
+        size = output_bytes + reasoning_estimate
         outgoing = max(
             usage.reasoning or 0, min(reply.reserved_tokens - reply.input_bound, size)
         )
@@ -571,16 +572,16 @@ def _usage(reply, text, reasoning_bytes, usage):
     ), source
 
 
-def settle_usage(account, reply, text, reasoning_bytes, usage, *, turn=None):
+def settle_usage(
+    account, reply, output_bytes: int, reasoning_bytes: int, usage, *, turn=None
+) -> int:
     """Account and work item are locked by the caller, which persists the terminal state."""
     user_id = account.user_id
-    counts, source = _usage(reply, text, reasoning_bytes, usage)
+    counts, source = _usage(reply, output_bytes, reasoning_bytes, usage)
     # With no total or visible text, only the reported lower bound is chargeable.
     accounted = counts.total
     if accounted is None:
-        accounted = (counts.incoming or 0) + (
-            counts.outgoing or counts.reasoning or 0
-        )
+        accounted = (counts.incoming or 0) + (counts.outgoing or counts.reasoning or 0)
     if accounted > reply.reserved_tokens:
         # Never underreport actual billable usage from a non-conforming service.
         log.warning("llm_reported_usage_exceeds_hold reply_id=%s", reply.pk)
@@ -652,7 +653,9 @@ def finish_reply(
         reply.content = text
         reply.reasoning_content = reasoning
         reply.error = error[:240]
-        settle_usage(account, reply, text, reasoning_bytes, usage, turn=turn)
+        settle_usage(
+            account, reply, len(text.encode()), reasoning_bytes, usage, turn=turn
+        )
         reply.reserved_tokens = 0
         reply.save(
             update_fields=[

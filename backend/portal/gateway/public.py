@@ -1,6 +1,8 @@
 """Session-independent, bearer-only public ASGI endpoints."""
 
 import asyncio
+import logging
+from uuid import uuid4
 
 from asgiref.sync import sync_to_async
 from django.core.exceptions import RequestDataTooBig
@@ -11,14 +13,17 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.exceptions import ValidationError
 
-from ..models import GatewaySettings
+from ..models import APIKey, APIRequest, GatewaySettings
 from . import accounting, routing, reports
 from .auth import authenticate
 from .completion import Completion
 from .errors import Failure
 
 
-def info(key):
+log = logging.getLogger(__name__)
+
+
+def info(key: APIKey) -> dict:
     now = timezone.now()
     return dict(
         name=key.name,
@@ -39,7 +44,7 @@ def model_info(model):
     return {"id": model.public_id, "object": "model", "owned_by": "portal"}
 
 
-def read(row, params, model_id):
+def read(row: APIRequest, params, model_id: str | None) -> dict:
     key = row.key
     if row.endpoint == "balance":
         return accounting.available(key, key.user.account)
@@ -59,7 +64,7 @@ def read(row, params, model_id):
     }
 
 
-def begin(request, endpoint):
+def begin(request, endpoint: str) -> tuple[GatewaySettings, APIRequest]:
     config = GatewaySettings.current()
     if not config.enabled:
         raise Failure(503, "service_unavailable")
@@ -68,12 +73,24 @@ def begin(request, endpoint):
         raise Failure(405, "method_not_allowed")
     if set(request.GET) - ({"from", "to"} if endpoint == "usage" else set()):
         raise Failure(400, "unsupported_parameter")
-    return config, accounting.start(identity, request.META, endpoint, config.timeout)
+    return config, accounting.start(
+        identity, request.META, endpoint, config.timeout, request_id=request.gateway_id
+    )
+
+
+def rejected(request, error: Failure):
+    log.warning(
+        "gateway_rejected request_id=%s code=%s", request.gateway_id, error.code
+    )
+    response = error.response()
+    response["X-Request-ID"] = str(request.gateway_id)
+    return response
 
 
 @csrf_exempt
 @never_cache
 async def gateway(request, endpoint, model_id=None):
+    request.gateway_id = uuid4()
     row = None
     try:
         config, row = await sync_to_async(begin)(request, endpoint)
@@ -105,9 +122,8 @@ async def gateway(request, endpoint, model_id=None):
         error = Failure(503, "service_unavailable")
     except Exception:
         error = Failure(500, "internal_error")
-    response = error.response()
+    response = rejected(request, error)
     if row:
-        response["X-Request-ID"] = str(row.pk)
         try:
             await sync_to_async(accounting.finish)(
                 row, "failed", error.status, error.code
@@ -120,4 +136,5 @@ async def gateway(request, endpoint, model_id=None):
 @csrf_exempt
 @never_cache
 def unknown(request, unmatched=""):
-    return Failure(404, "not_found").response()
+    request.gateway_id = uuid4()
+    return rejected(request, Failure(404, "not_found"))

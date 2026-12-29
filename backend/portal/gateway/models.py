@@ -46,6 +46,11 @@ class GatewaySettings(models.Model):
         default=180,
         validators=[MinValueValidator(1), MaxValueValidator(600)],
     )
+    retention_days = models.PositiveIntegerField(
+        "نگهداری درخواست‌های فاقد سند مالی به روز",
+        default=90,
+        validators=[MinValueValidator(1), MaxValueValidator(3650)],
+    )
 
     class Meta:
         verbose_name = verbose_name_plural = "تنظیمات درگاه API"
@@ -63,8 +68,15 @@ class GatewaySettings(models.Model):
         from django.core.exceptions import ValidationError
         from urllib.parse import urlsplit
 
-        if self.default_days > self.max_days:
+        if self.default_days and self.max_days and self.default_days > self.max_days:
             raise ValidationError("مدت پیش‌فرض بیشتر از حد مجاز است.")
+        if (
+            (self.rpm or 0) > 100000
+            or (self.tpm or 0) > 2000000000
+            or (self.concurrency or 0) > 1000
+            or (self.limit_rial or 0) > 10**15
+        ):
+            raise ValidationError("سقف پیش‌فرض از محدوده مجاز کلید بیشتر است.")
         if self.base_url:
             parsed = urlsplit(self.base_url)
             if (

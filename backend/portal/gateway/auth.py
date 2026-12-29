@@ -25,7 +25,7 @@ def record(key, actor, action, **changes):
 
 @sensitive_variables()
 @transaction.atomic
-def reveal(user, pk):
+def reveal(user, pk: int) -> str:
     key = get_object_or_404(APIKey.objects.select_for_update(), user=user, pk=pk)
     now = timezone.now()
     if (
@@ -45,7 +45,7 @@ def reveal(user, pk):
     return token
 
 
-def allowed(meta, networks):
+def allowed(meta: dict, networks: list[str]) -> bool:
     if not networks:
         return True
     try:
@@ -72,7 +72,7 @@ def authorize(key, meta, now):
 
 
 @sensitive_variables()
-def authenticate(meta):
+def authenticate(meta: dict) -> APIKey:
     match = BEARER.fullmatch(meta.get("HTTP_AUTHORIZATION", ""))
     if not match:
         raise Failure(401, "invalid_api_key")

@@ -133,6 +133,8 @@ class Posting(ManagementView):
             "reference",
             "request_id",
             "reply_id",
+            "api_request__key_id",
+            "api_request__key__name",
             "status",
             "source",
             "input_price",

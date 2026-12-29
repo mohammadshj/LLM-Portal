@@ -13,7 +13,7 @@ from .accounting import finish
 from .errors import Failure
 
 
-def reported(usage):
+def reported(usage: Usage | None) -> dict | None:
     if not usage:
         return None
     data = {
@@ -37,6 +37,7 @@ class Completion:
         self.row, self.plan, self.timeout = row, plan, timeout
         self.started = False
         self.parts = []
+        self.output_bytes = 0
         self.first_ms = None
         self.usage = None
         self.reasoning = 0
@@ -77,9 +78,11 @@ class Completion:
                                 (timezone.now() - self.row.started_at).total_seconds()
                                 * 1000
                             )
-                        self.parts.append(event.text)
+                        self.output_bytes += len(event.text.encode())
                         if plan.stream:
                             yield self.chunk({"content": event.text})
+                        else:
+                            self.parts.append(event.text)
                     elif event.kind == "reasoning_delta":
                         self.reasoning += len(event.text.encode())
                     elif event.kind == "usage":
@@ -118,7 +121,7 @@ class Completion:
                     status,
                     http,
                     code,
-                    text="".join(self.parts),
+                    output_bytes=self.output_bytes,
                     reasoning_bytes=self.reasoning,
                     usage=self.usage,
                     first_ms=self.first_ms,

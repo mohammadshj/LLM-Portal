@@ -14,6 +14,7 @@ urlpatterns = [
     path("admin/api-keys/<int:pk>/", panel.Keys.as_view()),
     path("admin/api-keys/users/<int:pk>/models/", panel.Choices.as_view()),
     path("admin/api-keys/report/", panel.dashboard),
+    path("admin/api-keys/settings/", panel.Configuration.as_view()),
     path("images/", image_views.ImageUpload.as_view()),
     path("images/<uuid:pk>/", image_views.ImageAccess.as_view()),
     path("admin/exchange-rate/", ExchangeAdmin.as_view()),

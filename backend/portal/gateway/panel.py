@@ -1,18 +1,19 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from ..admin_common import ManagementView, page
+from ..admin_common import ManagementView, page, audit, checked
 from ..billing_reports import export, number_param, summation
 from ..models import APIKey, GatewaySettings
 from ..permissions import IsPortalAdmin
 from . import reports
 from .accounting import available
 from .auth import reveal
-from .management import change
+from .management import change, Policy
 from .public import info
 from .routing import eligible
 
@@ -128,6 +129,31 @@ class Keys(ManagementView):
 class Choices(ManagementView):
     def read(self, actor, params, pk):
         return {"models": choices(get_object_or_404(get_user_model(), pk=pk))}
+
+
+class Configuration(ManagementView):
+    def read(self, actor, params):
+        config = GatewaySettings.current()
+        return dict(
+            settings(config),
+            max_bytes=config.max_bytes,
+            max_messages=config.max_messages,
+            timeout=config.timeout,
+            retention_days=config.retention_days,
+        )
+
+    @transaction.atomic
+    def write(self, actor, body):
+        config, created = GatewaySettings.objects.select_for_update().get_or_create(
+            pk=1
+        )
+        values = checked(Policy, body)
+        for field, value in values.items():
+            setattr(config, field, value)
+        config.full_clean()
+        config.save()
+        audit(actor, config, "تنظیمات درگاه API", created)
+        return self.read(actor, {})
 
 
 @never_cache

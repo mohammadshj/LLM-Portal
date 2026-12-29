@@ -130,6 +130,14 @@ def number_param(params, key, default=None, maximum=2**31 - 1):
     return int(raw)
 
 
+def channel(rows, params):
+    if params.get("channel") in ("api", "chat"):
+        return rows.filter(
+            kind="usage", api_request__isnull=params["channel"] == "chat"
+        )
+    return rows
+
+
 def filtered(request, admin, skip_model=False):
     params = request.query_params
     rows = (
@@ -148,8 +156,7 @@ def filtered(request, admin, skip_model=False):
         val = number_param(params, key)
         if val and not (skip_model and key == "model"):
             rows = rows.filter(**{field: val})
-    if params.get("channel") in ("api", "chat"):
-        rows = rows.filter(kind="usage", api_request__isnull=params["channel"] == "chat")
+    rows = channel(rows, params)
     if admin and params.get("q"):
         rows = rows.filter(user__username__icontains=params["q"][:150])
     if admin and params.get("provider"):
@@ -396,7 +403,7 @@ def personal_report(request, view):
             user=request.user, kind="usage", created_at__date__gte=today.replace(day=1)
         )
         return Response(
-            rows.aggregate(
+            channel(rows, request.query_params).aggregate(
                 cost_today=-Sum(
                     "amount_rial", filter=Q(created_at__date=today), default=0
                 ),
@@ -430,7 +437,9 @@ def admin_report(request, view):
         ),
     )
     summary["remaining"] = summary["allocated"] - summary["used"]
-    usage = CreditTransaction.objects.filter(kind="usage")
+    usage = channel(
+        CreditTransaction.objects.filter(kind="usage"), request.query_params
+    )
     today = timezone.localdate()
     for days in (1, 7, 30):
         summary[f"cost_{days}d"] = usage.filter(

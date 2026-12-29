@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from math import ceil
+from uuid import UUID, uuid4
 
 from django.db import transaction
 from django.db.models import Count, Min, Sum, Q
@@ -9,12 +10,13 @@ from django.utils import timezone
 
 from .. import billing
 from ..models import APIKey, APIRequest
+from ..model_access import accessible_models
 from ..services import settle_usage
 from .auth import authorize
 from .errors import Failure
 
 
-def available(key, account):
+def available(key: APIKey, account) -> dict:
     data = billing.balance(account)
     remaining = (
         None
@@ -32,7 +34,7 @@ def available(key, account):
     )
 
 
-def stamp(row, status, http, code=""):
+def stamp(row: APIRequest, status: str, http: int, code: str = "") -> None:
     row.finished_at = timezone.now()
     row.duration_ms = max(
         0, round((row.finished_at - row.started_at).total_seconds() * 1000)
@@ -44,7 +46,14 @@ def stamp(row, status, http, code=""):
 
 
 @transaction.atomic
-def start(identity, meta, endpoint, timeout):
+def start(
+    identity: APIKey,
+    meta: dict,
+    endpoint: str,
+    timeout: int,
+    *,
+    request_id: UUID | None = None,
+) -> APIRequest:
     # A pending row meters authenticated attempts, even if validation fails.
     key = (
         APIKey.objects.select_for_update(of=("self",))
@@ -66,6 +75,7 @@ def start(identity, meta, endpoint, timeout):
     key.last_used_at = now
     key.save(update_fields=["last_used_at"])
     return APIRequest.objects.create(
+        pk=request_id or uuid4(),
         key=key,
         user=key.user,
         endpoint=endpoint,
@@ -74,7 +84,7 @@ def start(identity, meta, endpoint, timeout):
     )
 
 
-def locked(row):
+def locked(row: APIRequest):
     account = billing.locked_account(row.user_id)
     key = (
         APIKey.objects.select_for_update(of=("self",))
@@ -85,7 +95,7 @@ def locked(row):
 
 
 @transaction.atomic
-def reserve(row, meta, plan):
+def reserve(row: APIRequest, meta: dict, plan) -> APIRequest:
     account, key, work = locked(row)
     now = timezone.now()
     authorize(key, meta, now)
@@ -97,6 +107,16 @@ def reserve(row, meta, plan):
     ):
         raise Failure(409, "request_conflict")
     model = plan.model
+    if not accessible_models(key.user).filter(
+        pk=model.pk,
+        connection_id=model.connection_id,
+        connection__enabled=True,
+        model_id=model.model_id,
+        missing_since=None,
+    ).exists() or (
+        key.restricted and not key.allowed_models.filter(pk=model.pk).exists()
+    ):
+        raise Failure(403, "model_access_denied", "model")
     quote = model.tariff
     tokens = plan.bound + model.max_output_tokens
     # Long-running requests keep their full token reservation across minute boundaries.
@@ -143,7 +163,7 @@ def finish(
     http=200,
     code="",
     *,
-    text="",
+    output_bytes=0,
     reasoning_bytes=0,
     usage=None,
     first_ms=None,
@@ -155,7 +175,7 @@ def finish(
     work.first_token_ms = first_ms
     if work.billing_status == "held":
         key.held_rial -= work.reserved_credit_rial
-        accounted = settle_usage(account, work, text, reasoning_bytes, usage)
+        accounted = settle_usage(account, work, output_bytes, reasoning_bytes, usage)
         if work.billing_source != "unknown":
             work.rate_tokens = accounted
         key.spent_rial += work.cost_rial or 0
@@ -164,7 +184,7 @@ def finish(
     return True
 
 
-def recover():
+def recover() -> int:
     expired = APIRequest.objects.filter(
         status="running", lease_until__lte=timezone.now()
     )

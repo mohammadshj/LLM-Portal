@@ -109,10 +109,16 @@ async function run() {
     await page.locator("[name=input]").fill("0.3");
     await button("ذخیرهٔ مدل").click();
     await page.locator("dialog").waitFor({ state: "hidden" });
+    // The cached-input tariff can inherit the same value as the input tariff.
+    const inputColumn = await page
+      .getByRole("columnheader", { name: "ورودی", exact: true })
+      .evaluate((cell) => cell.cellIndex);
     await page
       .locator("tr")
       .filter({ hasText: "مدل نمایشی الف" })
-      .getByText("۰٫۳ تومان")
+      .getByRole("cell")
+      .nth(inputColumn)
+      .filter({ hasText: "۰٫۳ تومان" })
       .waitFor();
     await visit("system");
     const compare = page.locator("[name=comparison]");

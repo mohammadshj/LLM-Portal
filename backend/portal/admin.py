@@ -508,6 +508,7 @@ class LanguageModelAdmin(CatalogAdmin):
                     "provider",
                     "connection",
                     "model_id",
+                    "public_alias",
                     "identity_summary",
                     "enabled",
                     "default_for_new_accounts",
@@ -735,6 +736,21 @@ class SystemSettingsAdmin(admin.ModelAdmin):
         return (
             super().has_add_permission(request) and not SystemSettings.objects.exists()
         )
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+from .models import GatewaySettings  # noqa: E402
+
+
+@admin.register(GatewaySettings)
+class GatewaySettingsAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return request.user.is_superuser and not GatewaySettings.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
 
     def has_delete_permission(self, request, obj=None):
         return False

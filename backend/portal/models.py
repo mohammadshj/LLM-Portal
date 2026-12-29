@@ -150,6 +150,12 @@ class ModelConnection(models.Model):
 
 
 class LanguageModel(models.Model):
+    public_alias = models.SlugField("نام مستعار API", max_length=80, unique=True, null=True, blank=True)
+
+    @property
+    def public_id(self):
+        return f"alias-{self.public_alias}" if self.public_alias else f"model-{self.pk}"
+
     pricing_currency = models.CharField(
         "نوع قیمت‌گذاری",
         choices=[("IRT", "تعرفه ثابت تومانی"), ("USD", "تعرفه شناور دلاری")],
@@ -654,6 +660,7 @@ class CreditTransaction(PriceSnapshot):
     """Immutable posting and durable, content-free usage fact for a single model reply."""
 
     objects = PostingQuerySet.as_manager()
+    api_request = models.OneToOneField("APIRequest", null=True, on_delete=models.PROTECT)
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -748,3 +755,6 @@ class MessageImage(models.Model):
                 fields=["message", "image"], name="unique_message_image"
             ),
         ]
+
+
+from .gateway.models import APIKey, APIKeyAuditLog, APIRequest, GatewaySettings  # noqa: E402,F401

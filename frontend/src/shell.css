@@ -99,11 +99,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.portal-sidebar .side-login {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  justify-content: center;
-}
 .portal-sidebar.compact {
   padding: 16px 6px;
 }

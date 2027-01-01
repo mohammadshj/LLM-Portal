@@ -231,13 +231,68 @@
   gap: 5px;
   margin-top: 8px;
 }
+.provider-body p.error,
+.provider-body .sync-note {
+  margin-block: 14px;
+  line-height: 1.8;
+}
+.provider-body p.error {
+  padding: 12px 16px;
+}
 .sync-history {
-  margin-top: 12px;
+  margin-top: 16px;
   color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+div.sync-history,
+.sync-history > summary,
+.sync-log > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+.sync-history > summary {
+  list-style: none;
+  padding-inline-end: 44px;
+  position: relative;
+}
+.sync-history summary::-webkit-details-marker {
+  display: none;
+}
+.sync-history summary > svg {
+  position: absolute;
+  inset-inline-end: 14px;
+  width: 18px;
+  height: 18px;
+  transition: transform var(--speed);
+}
+.sync-history[open] summary > svg {
+  transform: rotate(180deg);
+}
+.sync-log {
+  padding: 14px 16px 4px;
+  border-top: 1px solid var(--line);
+}
+.sync-log strong {
+  color: var(--ink);
+}
+.sync-log > div {
+  padding-inline: 0;
+}
+.sync-log > div + div {
+  border-top: 1px solid var(--line);
+}
+.sync-failure.error {
+  padding: 4px 10px;
 }
 .sync-summary {
   display: inline-flex;
-  margin-inline-start: 10px;
   color: var(--muted);
   font-size: 12px;
 }

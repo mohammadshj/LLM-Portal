@@ -301,7 +301,7 @@ export function Workspace({
         title={
           report
             ? "گزارش مصرف"
-            : active?.title || (comparing ? "مقایسه مدل‌ها" : "گفتگوی تازه")
+            : active?.title || (comparing ? "مقایسه مدل‌ها" : "گفتگو با مدل‌ها")
         }
         processing={processing && !report}
         session={{

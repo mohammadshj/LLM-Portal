@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   LoaderCircle,
 } from "lucide-react";
-import { ThemeSettings, useTheme } from "./ThemeToggle";
+import { useTheme } from "./ThemeToggle";
 
 const Settings = lazy(() => import("./admin/AdminLayout"));
 const Workspace = lazy(() =>
@@ -120,7 +120,6 @@ function App() {
               >
                 صفحه اصلی
               </a>
-              <ThemeSettings choice={choice} select={select} />
             </div>
             <Brand variant="login" />
             <h1>ورود به پورتال</h1>

@@ -1,4 +1,4 @@
-import { ChevronsRight, PanelRightOpen, Plus, UserRound } from "lucide-react";
+import { ChevronsRight, PanelRightOpen, Plus } from "lucide-react";
 import { Brand } from "./Brand";
 import type { Session } from "./Sidebar";
 import { primaryLinks } from "./landing/navigation";
@@ -94,17 +94,6 @@ export function GlobalSidebar({
       <nav className="side-scroll" aria-label="بخش‌های پورتال">
         {nav()}
       </nav>
-      {!session && (
-        <a
-          className="nav-item side-login"
-          aria-label="حساب کاربری"
-          title="حساب کاربری"
-          href="/chat"
-        >
-          <UserRound />
-          {!compact && "حساب کاربری"}
-        </a>
-      )}
     </aside>
   );
 }

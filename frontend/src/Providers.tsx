@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Unplug,
   CheckCircle2,
+  ChevronDown,
   LoaderCircle,
   Settings2,
   CircleHelp,
@@ -54,7 +55,14 @@ function Status({ summary: s }: { summary: Summary }) {
   if (!s?.status) return null;
   if (s.status === "running") return <span>در حال همگام‌سازی…</span>;
   if (s.status === "failed")
-    return <span className="error">ناموفق · {s.code}</span>;
+    return (
+      <span className="error sync-failure">
+        ناموفق
+        {s.code && (
+          <> · {s.code === "timeout" ? "پایان مهلت دریافت فهرست" : <bdi>{s.code}</bdi>}</>
+        )}
+      </span>
+    );
   return (
     <div className="sync-summary">
       {Object.entries({
@@ -674,7 +682,7 @@ function Settings({
       </fieldset>
       {busy && (
         <p className="sync-note" role="status">
-          <LoaderCircle />
+          <LoaderCircle className="spinning" />
           {busy === "preview" ? "در حال کشف مدل‌ها…" : "در حال پردازش…"}
         </p>
       )}
@@ -700,19 +708,31 @@ function Settings({
         </button>
       )}
       {existing && !preview && (
-        <details className="sync-history">
-          <summary>
-            آخرین همگام‌سازی ·{" "}
-            {existing.last_sync ? date(existing.last_sync) : "انجام نشده"}
-            <Status summary={existing.sync} />
-          </summary>
-          {result.history?.map((h) => (
-            <div key={h.started_at}>
-              {date(h.started_at)}
-              <Status summary={h.summary} />
+        result.history?.length ? (
+          <details className="sync-history">
+            <summary>
+              <span>آخرین تلاش برای همگام‌سازی</span>
+              <time>{date(result.history[0].started_at)}</time>
+              <Status summary={result.history[0].summary} />
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="sync-log">
+              <strong>تاریخچهٔ همگام‌سازی</strong>
+              {result.history.map((h) => (
+                <div key={h.started_at}>
+                  <time>{date(h.started_at)}</time>
+                  <Status summary={h.summary} />
+                </div>
+              ))}
             </div>
-          ))}
-        </details>
+          </details>
+        ) : (
+          <div className="sync-history">
+            <span>آخرین همگام‌سازی</span>
+            {existing.last_sync && <time>{date(existing.last_sync)}</time>}
+            {existing.sync?.status ? <Status summary={existing.sync} /> : !existing.last_sync && "انجام نشده"}
+          </div>
+        )
       )}
       {preview?.summary && <Status summary={preview.summary} />}
       {(existing || preview) && (

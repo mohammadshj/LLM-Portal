@@ -144,13 +144,13 @@ body,
 }
 .split-login .brand-login {
   margin: 28px 0 0;
-  align-items: flex-start;
+  align-items: center;
   text-align: start;
   gap: 14px;
   flex-direction: row;
 }
 .split-login .brand-login img {
-  height: 60px;
+  height: 72px;
 }
 .split-login .login-card h1 {
   font-size: 30px;
@@ -235,7 +235,7 @@ body,
     margin-top: 14px;
   }
   .split-login .brand-login img {
-    height: 40px;
+    height: 48px;
   }
   .split-login .login-card h1 {
     font-size: 23px;
